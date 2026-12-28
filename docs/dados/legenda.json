@@ -3,210 +3,245 @@
   "codigo": 3,
   "nome": "Formação Florestal",
   "cor": "#1f8d49",
+  "corMapa": "#1f8d49",
   "grupo": "Floresta"
  },
  {
   "codigo": 6,
   "nome": "Floresta Alagável",
   "cor": "#007785",
+  "corMapa": "#007785",
   "grupo": "Floresta"
  },
  {
   "codigo": 4,
   "nome": "Formação Savânica",
   "cor": "#7dc975",
+  "corMapa": "#7dc975",
   "grupo": "Floresta"
  },
  {
   "codigo": 7,
   "nome": "Savana Alagada",
   "cor": "#228c70",
+  "corMapa": "#228c70",
   "grupo": "Floresta"
  },
  {
   "codigo": 5,
   "nome": "Mangue",
   "cor": "#04381d",
+  "corMapa": "#04381d",
   "grupo": "Floresta"
  },
  {
   "codigo": 49,
   "nome": "Restinga Arbórea",
   "cor": "#02d659",
+  "corMapa": "#02d659",
   "grupo": "Floresta"
  },
  {
   "codigo": 12,
   "nome": "Formação Campestre",
   "cor": "#d6bc74",
+  "corMapa": "#d6bc74",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 77,
   "nome": "Formação Herbáceo Arbustiva",
   "cor": "#86b074",
+  "corMapa": "#86b074",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 11,
   "nome": "Campo Alagado e Área Pantanosa",
   "cor": "#519799",
+  "corMapa": "#519799",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 84,
   "nome": "Marisma",
   "cor": "#81dbbf",
+  "corMapa": "#81dbbf",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 50,
   "nome": "Restinga Herbácea ou Arbustiva",
   "cor": "#ffaa5f",
+  "corMapa": "#ffaa5f",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 32,
   "nome": "Apicum",
   "cor": "#fc8114",
+  "corMapa": "#fc8114",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 29,
   "nome": "Afloramento Rochoso",
   "cor": "#ad5100",
+  "corMapa": "#ad5100",
   "grupo": "Vegetação herbácea e arbustiva"
  },
  {
   "codigo": 15,
   "nome": "Pastagem",
   "cor": "#edde8e",
+  "corMapa": "#edde8e",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 19,
   "nome": "Lavoura Temporária",
   "cor": "#c27ba0",
+  "corMapa": "#c27ba0",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 39,
   "nome": "Soja",
   "cor": "#f5b3c8",
+  "corMapa": "#f5b3c8",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 20,
   "nome": "Cana",
   "cor": "#db7093",
+  "corMapa": "#db7093",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 40,
   "nome": "Arroz",
   "cor": "#c71585",
+  "corMapa": "#c71585",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 62,
   "nome": "Algodão",
   "cor": "#ff69b4",
+  "corMapa": "#ff69b4",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 41,
   "nome": "Outras Lavouras Temporárias",
   "cor": "#f54ca9",
+  "corMapa": "#f54ca9",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 36,
   "nome": "Lavoura Perene",
   "cor": "#d082de",
+  "corMapa": "#d082de",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 46,
   "nome": "Café",
   "cor": "#d68fe2",
+  "corMapa": "#d68fe2",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 47,
   "nome": "Citrus",
   "cor": "#9932cc",
+  "corMapa": "#9932cc",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 35,
   "nome": "Dendê",
   "cor": "#9065d0",
+  "corMapa": "#9065d0",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 48,
   "nome": "Outras Lavouras Perenes",
   "cor": "#e6ccff",
+  "corMapa": "#e6ccff",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 9,
   "nome": "Silvicultura",
   "cor": "#7a5900",
+  "corMapa": "#7a5900",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 21,
   "nome": "Mosaico de Usos",
   "cor": "#ffefc3",
+  "corMapa": "#ffefc3",
   "grupo": "Agropecuária"
  },
  {
   "codigo": 23,
   "nome": "Praia, Duna e Areal",
   "cor": "#ffa07a",
+  "corMapa": "#ffa07a",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 24,
   "nome": "Área Urbanizada",
   "cor": "#d4271e",
+  "corMapa": "#d9a19a",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 30,
   "nome": "Mineração",
   "cor": "#9c0027",
+  "corMapa": "#9c0027",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 75,
   "nome": "Usina Fotovoltaica",
   "cor": "#757272",
+  "corMapa": "#757272",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 91,
   "nome": "Parque Eólico",
   "cor": "#403d3e",
+  "corMapa": "#403d3e",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 25,
   "nome": "Outras Áreas não Vegetadas",
   "cor": "#db4d4f",
+  "corMapa": "#db4d4f",
   "grupo": "Área não vegetada"
  },
  {
   "codigo": 33,
   "nome": "Rio, Lago e Oceano",
   "cor": "#2532e4",
+  "corMapa": "#2532e4",
   "grupo": "Corpo d'água"
  },
  {
   "codigo": 31,
   "nome": "Aquicultura",
   "cor": "#091077",
+  "corMapa": "#091077",
   "grupo": "Corpo d'água"
  }
 ]

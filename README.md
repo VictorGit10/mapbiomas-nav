@@ -7,8 +7,9 @@ Página: https://victorgit10.github.io/mapbiomas-nav/ (simulação: `#simular`, 
 ## O que ela faz
 - Mapa com ruas e estradas (OpenStreetMap, pelo Protomaps), girando com o rumo do carro, inclinado e com a seta no terço de baixo, como num navegador de trânsito.
 - Camada do MapBiomas por baixo das ruas: **30 m** (Coleção 11) ou **10 m** (Coleção 4, beta), ano de 2025. O botão "30 m / 10 m" troca.
-- No alto, uma faixa para cada lado: a classe mais comum de 60 a 220 m da estrada e, se for outra, a de 320 a 800 m ("depois…"). Usa o rumo do GPS, não a bússola.
-- Tocar no mapa mostra a classe daquele ponto nos dois mapas.
+- Tocar no mapa mostra a classe daquele ponto nos dois mapas, num cartão fixo, com a distância.
+- A seta anda suave entre as leituras do GPS (`docs/fisica.js`): prevê em arco pela velocidade, pela taxa de giro e pela aceleração, e uma mola sem folga a leva até lá. Não fica para trás nas retas nem dá ré ao parar. `node testes/fisica.test.mjs` compara com a física da primeira versão.
+- Ruas com borda escura, rodovias em âmbar, rios por cima do MapBiomas e a Área Urbanizada num tom mais suave que o oficial (a cor oficial fica em `legenda.json`).
 - Depois da primeira visita funciona sem sinal: a página e os mapas (cerca de 20 MB) ficam guardados no celular.
 - A posição é lida no aparelho e não é enviada a lugar nenhum.
 
@@ -23,7 +24,7 @@ Feita para o passageiro. Quem dirige não deve olhar a tela.
 | `docs/dados/legenda.json` | PDFs oficiais "Códigos das classes da legenda" (Coleção 11 e 10 m Coleção 4) |
 | `docs/dados/trajeto-demo.json` | Rota de carro de Goiânia a Inhumas pelo OSRM, só para a simulação |
 
-Os blocos do MapBiomas são PNG com a cor oficial de cada classe; a página lê a classe pela cor. Cada pixel do bloco recebe a classe do pixel original mais próximo, sem média; nos zooms menores, a classe mais frequente.
+Os blocos do MapBiomas são PNG com a cor de exibição de cada classe (`corMapa` em `legenda.json`; é a oficial, menos a da Área Urbanizada); a página lê a classe pela cor. Cada pixel do bloco recebe a classe do pixel original mais próximo, sem média; nos zooms menores, a classe mais frequente.
 
 ## Refazer
 ```
@@ -32,6 +33,7 @@ python -I ferramentas/baixa_mapbiomas.py           # precisa de Earth Engine e G
 python -I ferramentas/gera_blocos.py               # PMTiles do MapBiomas
 python -I ferramentas/recorta_base.py 20261227 15  # mapa de base (data do arquivo do Protomaps, zoom máximo)
 node ferramentas/servidor.mjs                      # teste local em http://localhost:8765
+node testes/fisica.test.mjs                        # física da seta
 ```
 A área fica em `ferramentas/area.json`. Ao mudar algo em `docs/`, aumentar juntos os `?v=` do `index.html` e a `versao` do `sw.js`; ao mudar os mapas, também `MAPAS` no `sw.js` e o nome do cache em `app.js`.
 

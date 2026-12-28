@@ -1,8 +1,8 @@
 // Guarda a página e os mapas para uso sem sinal.
 // Os .pmtiles são lidos aos pedaços (cabeçalho Range): com o arquivo inteiro guardado, o pedaço sai daqui.
-const versao = 'nav-3';
-const MAPAS = 'mapas-v1';
-const PAGINA = ['./', 'index.html', 'app.js?v=2', 'estilo.css?v=2', 'vendor/maplibre-gl.css?v=2', 'vendor/pmtiles.js?v=2',
+const versao = 'nav-4';
+const MAPAS = 'mapas-v2';          // o mesmo nome de CACHE_MAPAS no app.js
+const PAGINA = ['./', 'index.html', 'app.js?v=3', 'fisica.js?v=3', 'estilo.css?v=3', 'vendor/maplibre-gl.css?v=3', 'vendor/pmtiles.js?v=3',
   'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', 'vendor/maplibre-gl-shared.mjs',
   'dados/estilo-base.json', 'dados/legenda.json', 'dados/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
   'icones/light.json', 'icones/light.png', 'icones/light@2x.json', 'icones/light@2x.png',
@@ -18,19 +18,30 @@ self.addEventListener('activate', e => {
   })());
 });
 
+// Arquivos de mapa já abertos ficam na memória enquanto o service worker estiver vivo.
+const abertos = new Map();         // url -> Promise<{corpo: Blob, etag}>
+async function guardado(url) {
+  if (!abertos.has(url)) abertos.set(url, (async () => {
+    const r = await (await caches.open(MAPAS)).match(url);
+    return r ? { corpo: await r.blob(), etag: r.headers.get('etag') } : null;
+  })());
+  const g = await abertos.get(url);
+  if (!g) abertos.delete(url);     // ainda não baixado: tenta de novo no próximo pedido
+  return g;
+}
+
 async function pedaco(req) {
-  const guardado = await (await caches.open(MAPAS)).match(req.url);
+  const g = await guardado(req.url);
   const faixa = req.headers.get('range');
-  if (!guardado) return fetch(req);
-  if (!faixa) return guardado;
-  const corpo = await guardado.blob();
+  if (!g) return fetch(req);
+  const tam = g.corpo.size;
+  if (!faixa) return new Response(g.corpo, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(tam) } });
   const [, a, b] = faixa.match(/bytes=(\d+)-(\d*)/) || [];
-  const ini = +a, fim = b ? Math.min(+b, corpo.size - 1) : corpo.size - 1;
-  const cab = { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${ini}-${fim}/${corpo.size}`,
+  const ini = +a, fim = b ? Math.min(+b, tam - 1) : tam - 1;
+  const cab = { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${ini}-${fim}/${tam}`,
     'Content-Length': String(fim - ini + 1), 'Accept-Ranges': 'bytes' };
-  const etag = guardado.headers.get('etag');
-  if (etag) cab.ETag = etag;
-  return new Response(corpo.slice(ini, fim + 1), { status: 206, headers: cab });
+  if (g.etag) cab.ETag = g.etag;
+  return new Response(g.corpo.slice(ini, fim + 1), { status: 206, headers: cab });
 }
 
 self.addEventListener('fetch', e => {

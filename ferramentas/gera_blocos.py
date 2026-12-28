@@ -23,8 +23,13 @@ MAPAS = {
     'c4_10m': ('MapBiomas 10 m Coleção 4 (beta), 2025', 'projects/mapbiomas-public/assets/brazil/lulc_10m/collection4/mapbiomas_10m_collection4_coverage_v1'),
 }
 
+# Cor de exibição: a oficial, menos a Área Urbanizada, cujo vermelho de alerta cansa a vista
+# numa cidade inteira. A página lê a classe por esta cor (legenda.json, campo corMapa).
+COR_MAPA = {24: '#d9a19a'}
+cor_mapa = {cod: COR_MAPA.get(cod, cor) for cod, _, cor, _ in CLASSES}
+assert len(set(cor_mapa.values())) == len(cor_mapa), 'cores de exibição repetidas'
 paleta = [0] * 768
-for cod, _, cor, _ in CLASSES:
+for cod, cor in cor_mapa.items():
     paleta[cod * 3:cod * 3 + 3] = [int(cor[i:i + 2], 16) for i in (1, 3, 5)]
 
 def lon2x(lon, z): return (lon + 180) / 360 * 2 ** z
@@ -91,6 +96,6 @@ for nome, (titulo, asset) in MAPAS.items():
                     'banda': 'classification_' + str(AREA['ano']), 'area': AREA['nome']})
     print(nome, len(blocos), 'blocos,', os.path.getsize(saida) // 1024, 'KB')
 
-json.dump([{'codigo': c, 'nome': n, 'cor': cor, 'grupo': g} for c, n, cor, g in CLASSES],
+json.dump([{'codigo': c, 'nome': n, 'cor': cor, 'corMapa': cor_mapa[c], 'grupo': g} for c, n, cor, g in CLASSES],
           open(os.path.join(RAIZ, 'docs', 'dados', 'legenda.json'), 'w', encoding='utf-8'),
           ensure_ascii=False, indent=1)

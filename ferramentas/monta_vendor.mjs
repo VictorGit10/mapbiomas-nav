@@ -29,14 +29,65 @@ mkdirSync(new URL('icones/', docs), { recursive: true });
 for (const f of ['light.json', 'light.png', 'light@2x.json', 'light@2x.png'])
   await baixa('sprites/v4/' + f, new URL('icones/' + f, docs));
 
-// Estilo claro do Protomaps, com nomes em português. A página completa os endereços relativos.
+// Estilo claro do Protomaps, com nomes em português, ajustado para ficar legível por cima das
+// cores do MapBiomas: ruas com borda escura, rodovia âmbar, rótulos escuros com halo branco,
+// rios em azul firme, sem prédios e com poucos pontos de interesse.
+const sabor = { ...namedFlavor('light'),
+  highway: '#ffd666', bridges_highway: '#ffd666', highway_casing_late: '#8a6a12', highway_casing_early: '#8a6a12',
+  bridges_highway_casing: '#8a6a12',
+  major: '#ffffff', bridges_major: '#ffffff', major_casing_late: '#5f6368', major_casing_early: '#5f6368', bridges_major_casing: '#5f6368',
+  link: '#ffffff', link_casing: '#5f6368', bridges_link_casing: '#5f6368',
+  minor_a: '#ffffff', minor_b: '#ffffff', minor_casing: '#7c858e', bridges_minor_casing: '#7c858e',
+  minor_service: '#f6f6f6', minor_service_casing: '#9aa0a6', other: '#f6f6f6', bridges_other_casing: '#9aa0a6',
+  water: '#4f9be8',
+  roads_label_major: '#1f2937', roads_label_minor: '#2f3a48', roads_label_major_halo: '#ffffff', roads_label_minor_halo: '#ffffff',
+  subplace_label: '#3c4450', subplace_label_halo: '#ffffff', city_label: '#1f2937', city_label_halo: '#ffffff',
+};
+const camadas = layers('protomaps', sabor, { lang: 'pt' });
+const larg = (...pares) => ['interpolate', ['exponential', 1.6], ['zoom'], ...pares];
+const ajustes = {
+  // largura da via (o "gap" da borda acompanha) e espessura da borda
+  roads_highway: { w: larg(6, 1.2, 12, 2.6, 15, 7, 18, 20) },
+  roads_highway_casing_late: { gap: larg(6, 1.2, 12, 2.6, 15, 7, 18, 20), w: ['interpolate', ['linear'], ['zoom'], 8, 0.8, 13, 1.8, 17, 2.6] },
+  roads_highway_casing_early: { gap: larg(6, 1.2, 12, 2.6, 15, 7, 18, 20), w: ['interpolate', ['linear'], ['zoom'], 8, 0.8, 13, 1.8, 17, 2.6] },
+  roads_major: { w: larg(6, 0, 12, 2, 15, 4.5, 18, 15) },
+  roads_major_casing_late: { gap: larg(6, 0, 12, 2, 15, 4.5, 18, 15), w: ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1.4, 17, 2] },
+  roads_major_casing_early: { gap: larg(6, 0, 12, 2, 15, 4.5, 18, 15), w: ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1.4, 17, 2] },
+  roads_minor: { w: larg(11, 0, 12.5, 0.8, 15, 2.6, 18, 12) },
+  roads_minor_casing: { gap: larg(11, 0, 12.5, 0.8, 15, 2.6, 18, 12), w: ['interpolate', ['linear'], ['zoom'], 12, 0, 13, 0.7, 16, 1.2] },
+};
+for (const c of camadas) {
+  const a = ajustes[c.id];
+  if (a?.w) c.paint['line-width'] = a.w;
+  if (a?.gap) c.paint['line-gap-width'] = a.gap;
+  if (['roads_other', 'roads_minor_service', 'roads_minor_service_casing'].includes(c.id)) c.minzoom = 15;
+  if (c.id === 'buildings') c.layout = { ...c.layout, visibility: 'none' };
+  if (c.id === 'pois') c.minzoom = 16.5;
+  if (c.id === 'water') c.paint['fill-opacity'] = 0.9;
+  if (c.id.startsWith('roads_labels_')) {
+    c.layout['text-font'] = ['Noto Sans Medium'];
+    c.layout['text-size'] = ['interpolate', ['linear'], ['zoom'], 13, 12, 17, 15];
+    c.paint['text-halo-width'] = 2.2; c.paint['text-halo-color'] = 'rgba(255,255,255,0.95)';
+  }
+  if (c.id === 'roads_shields') {
+    c.layout['text-size'] = 11; c.layout['icon-size'] = 1.15; c.paint['text-color'] = '#1f2937';
+  }
+  if (c.id.startsWith('places_') || c.id === 'water_waterway_label' || c.id === 'water_label_lakes') {
+    c.paint['text-halo-width'] = 2; c.paint['text-halo-color'] = 'rgba(255,255,255,0.92)';
+  }
+}
+// Camadas que não aparecem nesta área.
+const fora = new Set(['water_label_ocean', 'earth_label_islands', 'places_country', 'boundaries_country']);
 const estilo = {
   version: 8,
   glyphs: 'fontes/{fontstack}/{range}.pbf',
   sprite: 'icones/light',
   sources: { protomaps: { type: 'vector', url: 'pmtiles://dados/base.pmtiles',
     attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>' } },
-  layers: layers('protomaps', namedFlavor('light'), { lang: 'pt' }),
+  // Céu e névoa para o horizonte quando o mapa está inclinado.
+  sky: { 'sky-color': '#bcd4ea', 'horizon-color': '#e8eef3', 'fog-color': '#e8eef3',
+    'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.8, 'fog-ground-blend': 1, 'atmosphere-blend': 0 },
+  layers: camadas.filter(c => !fora.has(c.id)),
 };
 writeFileSync(new URL('dados/estilo-base.json', docs), JSON.stringify(estilo));
 console.log('vendor ok;', estilo.layers.length, 'camadas no estilo');
