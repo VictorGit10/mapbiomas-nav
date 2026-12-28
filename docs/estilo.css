@@ -27,7 +27,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #situacao > div { min-width: 0; }
 #aqui-cor { flex: none; width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px #0002; }
 #aqui { display: block; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#gps { display: block; color: var(--suave); font-size: 13px; }
+#gps { display: block; color: #374151; font-size: 14px; }
 .botoes { flex: none; display: flex; flex-direction: column; gap: 10px; }
 .botoes button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: #fff;
   font-size: 15px; font-weight: 700; box-shadow: var(--sombra); display: grid; place-items: center; }
@@ -41,7 +41,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #cartao { position: fixed; left: 12px; right: 12px; z-index: 3; bottom: calc(env(safe-area-inset-bottom) + 142px);
   background: #fff; border-radius: 16px; padding: 10px 14px 12px; box-shadow: var(--sombra); max-width: 420px; margin: 0 auto; }
 .cartao-topo { display: flex; align-items: center; gap: 8px; }
-.cartao-topo small { color: var(--suave); font-size: 13px; }
+.cartao-topo small { color: #374151; font-size: 14px; }
 #cartao-fecha { margin-left: auto; width: 32px; height: 32px; border: 0; background: none; display: grid; place-items: center; color: var(--suave); }
 #cartao-fecha svg { width: 18px; height: 18px; }
 #cartao-lista { list-style: none; margin: 6px 0 0; padding: 0; }
@@ -80,11 +80,19 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #abertura p { font-size: 17px; color: #dde3e8; }
 #abertura .alerta { background: #ffffff14; padding: 10px 12px; color: #fff; border-radius: 8px; }
 #abertura .largo.secundario { background: #ffffff1f; color: #fff; }
+#abertura .como { padding-left: 20px; margin: 0 0 14px; font-size: 16px; color: #dde3e8; }
+#abertura .como li + li { margin-top: 6px; }
+#abertura .miudo { font-size: 14px; color: #b8c2cc; }
+#registro-sec p { font-size: 14px; color: #4b5563; }
 
 /* Seta do carro (com o círculo de precisão por baixo) */
 .carro { width: 64px; height: 64px; position: relative; }
 .carro svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; transition: filter .4s; }
 .carro.velho svg { filter: grayscale(1) opacity(.6); }
+/* Leque da bússola: 200 px, com o vértice no centro da seta; fica por baixo dela. */
+.carro svg.leque { inset: auto; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; transition: none; }
+.carro svg.leque[hidden] { display: none; }
+.carro.velho svg.leque { filter: none; }
 .precisao { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
   background: #1a73e824; box-shadow: inset 0 0 0 1.5px #1a73e855; pointer-events: none; }
 
@@ -96,3 +104,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   #situacao { min-height: 48px; } .botoes { flex-direction: row; }
   #recentra, #cartao { bottom: calc(env(safe-area-inset-bottom) + 76px); }
 }
+
+/* Progresso do mapa guardado no celular e ajuda da localização */
+#baixando { position: fixed; top: calc(env(safe-area-inset-top) + 40px); left: 50%; transform: translateX(-50%); z-index: 4;
+  background: #1f2937; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 15px; box-shadow: 0 2px 8px #0004; max-width: calc(100% - 24px); text-align: center; }
+#ajuda-gps { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 142px); z-index: 5;
+  background: #fff; color: #1f2937; border-radius: 14px; padding: 14px 16px; box-shadow: 0 4px 16px #0003; font-size: 16px; }
+#ajuda-gps p { margin: 8px 0; color: #374151; }
+#cartao-lista li.outro { display: block; font-size: 15px; color: #374151; padding-left: 0; }
+#comeca:disabled { opacity: .7; }

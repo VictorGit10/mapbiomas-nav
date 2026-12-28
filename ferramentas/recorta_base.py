@@ -1,7 +1,7 @@
 """Recorta o mapa de base do Protomaps (OpenStreetMap) para a área, lendo só os blocos necessários.
 
-Uso: python -I ferramentas/recorta_base.py [AAAAMMDD] [zoom máximo]
-Grava docs/dados/base.pmtiles. Os blocos vêm comprimidos como estão no arquivo original.
+Uso: python -I ferramentas/recorta_base.py <região> [AAAAMMDD] [zoom máximo]
+Grava docs/dados/<região>/base.pmtiles. Os blocos vêm comprimidos como estão no arquivo original.
 """
 import json, math, os, sys, threading, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -11,9 +11,11 @@ from pmtiles.writer import Writer
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
-AREA = json.load(open(os.path.join(AQUI, 'area.json'), encoding='utf-8'))
-DATA = sys.argv[1] if len(sys.argv) > 1 else '20261227'
-ZMAX = int(sys.argv[2]) if len(sys.argv) > 2 else 15
+sys.path.insert(0, AQUI)
+from regiao import regiao
+AREA = regiao()
+DATA = sys.argv[2] if len(sys.argv) > 2 else '20261227'
+ZMAX = int(sys.argv[3]) if len(sys.argv) > 3 else 15
 URL = f'https://build.protomaps.com/{DATA}.pmtiles'
 
 local = threading.local()
@@ -49,7 +51,7 @@ with ThreadPoolExecutor(12) as ex:
         if i % 500 == 0: print(i, 'de', len(pedidos))
 
 meta = leitor.metadata()
-saida = os.path.join(RAIZ, 'docs', 'dados', 'base.pmtiles')
+saida = os.path.join(AREA['dados'], 'base.pmtiles')
 with open(saida, 'wb') as f:
     w = Writer(f)
     for tid in sorted(blocos): w.write_tile(tid, blocos[tid])

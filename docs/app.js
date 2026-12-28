@@ -1,14 +1,22 @@
-// MapBiomas na estrada: navegação com o mapa de uso da terra por baixo.
+// MapBiomas em campo: onde você está e para onde olha, com o mapa de uso da terra por baixo.
 // A posição é lida no aparelho e não sai dele.
 import * as maplibregl from './vendor/maplibre-gl.mjs';
-import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=3';
+import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=5';
+import { Bussola } from './bussola.js?v=5';
+import { declinacao } from './declinacao.js?v=5';
 const { PMTiles, Protocol } = window.pmtiles;
 
 const $ = id => document.getElementById(id);
 const BASE = new URL('.', location.href).href;
-const URLS = { base: BASE + 'dados/base.pmtiles', 30: BASE + 'dados/c11_30m.pmtiles', 10: BASE + 'dados/c4_10m.pmtiles' };
+// Região: ?regiao=<id> no endereço, senão a última usada, senão a primeira da lista.
+const regioes = await (await fetch('dados/regioes.json')).json();
+const pedida = new URLSearchParams(location.search).get('regiao');
+const AREA = regioes.find(r => r.id === pedida) || regioes.find(r => r.id === localStorage.getItem('regiao')) || regioes[0];
+localStorage.setItem('regiao', AREA.id);
+const PASTA = BASE + 'dados/' + AREA.id + '/';
+const URLS = { base: PASTA + 'base.pmtiles', 30: PASTA + 'c11_30m.pmtiles', 10: PASTA + 'c4_10m.pmtiles' };
 const CACHE_MAPAS = 'mapas-v2';    // o mesmo nome de MAPAS no sw.js
-const AREA = { oeste: -49.65, sul: -16.85, leste: -49.10, norte: -16.25 };
+for (const el of document.querySelectorAll('.nome-regiao')) el.textContent = AREA.nome;
 const ZQ = 14;                     // zoom dos blocos usados para ler a classe
 const R = 6371008.8, M_GRAU = Math.PI * R / 180;
 const prefs = JSON.parse(localStorage.getItem('prefs') || '{}');
@@ -31,7 +39,8 @@ function rumoEntre(a, b) {
   const f1 = rad(a[1]), f2 = rad(b[1]), dl = rad(b[0] - a[0]);
   return (grau(Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl))) + 360) % 360;
 }
-const naArea = ([lon, lat]) => lon > AREA.oeste && lon < AREA.leste && lat > AREA.sul && lat < AREA.norte;
+const dentro = (r, [lon, lat]) => lon > r.oeste && lon < r.leste && lat > r.sul && lat < r.norte;
+const naArea = p => dentro(AREA, p);
 // Plano local em metros (leste, norte) em torno de uma origem: a física da seta roda aqui.
 let origem = null;
 const paraXY = (lon, lat) => [(lon - origem[0]) * M_GRAU * Math.cos(rad(origem[1])), (lat - origem[1]) * M_GRAU];
@@ -96,7 +105,7 @@ estilo.layers.splice(antes, 0, ...[30, 10].map(m => ({
 
 const ultimaPos = JSON.parse(localStorage.getItem('ultimaPos') || 'null');
 const mapa = new maplibregl.Map({
-  container: 'mapa', style: estilo, center: ultimaPos && naArea(ultimaPos) ? ultimaPos : [-49.2550, -16.6799],
+  container: 'mapa', style: estilo, center: ultimaPos && naArea(ultimaPos) ? ultimaPos : AREA.centro,
   zoom: 13, pitch: 0, maxPitch: 65, minZoom: 9,
   maxBounds: [[AREA.oeste - 0.3, AREA.sul - 0.3], [AREA.leste + 0.3, AREA.norte + 0.3]],
   attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -111,11 +120,21 @@ mapa.touchZoomRotate.disableRotation();   // seguindo o carro, girar com dois de
 // de precisão do GPS dentro dele (fica no mesmo quadro que a câmera, sem tremer).
 const elCarro = document.createElement('div');
 elCarro.className = 'carro velho';
-elCarro.innerHTML = `<div class="precisao"></div><svg viewBox="0 0 64 64" aria-hidden="true">
+elCarro.innerHTML = `<div class="precisao"></div><svg class="leque" viewBox="-100 -100 200 200" aria-hidden="true" hidden>
+  <defs><radialGradient id="g-leque" cx="0" cy="0" r="100" gradientUnits="userSpaceOnUse">
+    <stop offset="0.15" stop-color="#1a73e8" stop-opacity=".75"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/></radialGradient></defs>
+  <path fill="url(#g-leque)"/></svg><svg viewBox="0 0 64 64" aria-hidden="true">
   <defs><filter id="sombra" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-opacity=".35"/></filter></defs>
   <circle cx="32" cy="32" r="22" fill="#fff" filter="url(#sombra)"/>
   <path d="M32 13 L45 45 L32 38 Z" fill="#1557b0"/><path d="M32 13 L19 45 L32 38 Z" fill="#1a73e8"/></svg>`;
-const elPrecisao = elCarro.querySelector('.precisao');
+const elPrecisao = elCarro.querySelector('.precisao'), elLeque = elCarro.querySelector('.leque');
+let larguraDesenhada = 0;
+function desenhaLeque(largura) {          // leque com o vértice no centro da seta, apontando para cima
+  if (Math.abs(largura - larguraDesenhada) < 1) return;
+  larguraDesenhada = largura;
+  const a = rad(largura / 2), x = 100 * Math.sin(a), y = -100 * Math.cos(a);
+  elLeque.querySelector('path').setAttribute('d', `M0 0 L${-x.toFixed(1)} ${y.toFixed(1)} A100 100 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)} Z`);
+}
 const carro = new maplibregl.Marker({ element: elCarro, rotationAlignment: 'map', pitchAlignment: 'map', subpixelPositioning: true });
 
 // ---------- estado da navegação ----------
@@ -124,6 +143,14 @@ let vMostrada = 0, ultimaLeitura = 0;
 let zoomAuto = 16.3, pitchAuto = 47, zoomManual = 0, toqueZoom = 0;
 let seguindo = true, interagindo = false, ultimoToque = 0, transicao = null, ultimoQuadro = 0;
 let simulacao = null, fatorSim = 1;
+// Andando, a seta segue o rumo do GPS; parado, segue a bússola, com um leque (regra do Organic Maps).
+const bussola = new Bussola();
+const anguloTela = () => screen.orientation?.angle ?? window.orientation ?? 0;
+let parado = true, desdeLento = 0, rumoTela = null, modoBussola = false, bussolaInstavel = false, larguraLeque = 60;
+// Depois de andar de carro, a bússola erra (uns 70° no teste de 27/12) e o erro é constante: o leque
+// não avisa. Então, até a pessoa caminhar uns 8 s, a seta fica com o último rumo do GPS, como no Waze.
+let deCarro = false, desdeAndando = 0;
+let decl = 0, declEm = null, trocando = false, estadoGps = '';
 
 function recebe(lon, lat, v, rumo, precisao, vVisivel) {
   const agora = performance.now();
@@ -133,17 +160,24 @@ function recebe(lon, lat, v, rumo, precisao, vVisivel) {
   const usada = seta.leitura(mx, my, v, rumo, precisao, agora / 1000, fatorSim);
   ultimaLeitura = agora;
   if (usada !== null) vMostrada = vVisivel ?? usada;
-  atualizaGps(precisao);
+  atualizaAviso();
   $('aviso-area').hidden = naArea([lon, lat]);
+  // Chegou a outra região conhecida (e ninguém escolheu esta pelo endereço): troca o mapa.
+  const outra = !naArea([lon, lat]) && !pedida && !simulacao && regioes.find(r => r !== AREA && dentro(r, [lon, lat]));
+  if (outra && !trocando) { trocando = true; localStorage.setItem('regiao', outra.id); location.reload(); return; }
+  if (!declEm || distancia(declEm, [lon, lat]) > 20000) { declEm = [lon, lat]; decl = declinacao(lat, lon, 0, Date.now()); }
   if (primeira && seta.pos) { carro.setLngLat(paraLL(...seta.pos)).addTo(mapa); comecaTransicao(); }
   if (Math.random() < 0.1) localStorage.setItem('ultimaPos', JSON.stringify([lon, lat]));
 }
 
-function atualizaGps(precisao) {
-  const ruim = precisao > 15;
-  $('gps').textContent = simulacao ? 'Simulação' : ruim ? `GPS fraco (±${Math.round(precisao)} m)` : '';
-  $('gps').hidden = !simulacao && !ruim;
+function atualizaAviso() {
+  const p = seta.fix?.precisao ?? 0, semFix = !seta.fix || performance.now() - ultimaLeitura > 15000;
+  const txt = simulacao ? 'Simulação' : semFix && estadoGps ? estadoGps : p > 15 ? `GPS fraco (±${Math.round(p)} m)`
+    : modoBussola && bussolaInstavel ? 'Bússola instável: afaste-se de metal' : '';
+  $('gps').textContent = txt; $('gps').hidden = !txt;
+  if (semFix && estadoGps && !seta.pos) $('aqui').textContent = estadoGps.startsWith('Procurando') ? 'Procurando posição…' : 'Sem localização';
 }
+setInterval(atualizaAviso, 1000);
 
 // Quadro a quadro: a física anda a seta; a câmera vai junto.
 function quadro(t) {
@@ -151,7 +185,21 @@ function quadro(t) {
   const dt = Math.min(0.05, (t - (ultimoQuadro || t)) / 1000); ultimoQuadro = t;
   if (!seta.pos || dt <= 0) return;
   seta.passo(t / 1000, dt, fatorSim);
-  const idade = (t - ultimaLeitura) / 1000, rumoMostrado = seta.rumo;
+  const idade = (t - ultimaLeitura) / 1000;
+  // Parado há 2 s: vale a bússola; andando a mais de 1 m/s: vale o rumo do GPS.
+  // Sem leitura do GPS há 5 s, conta como parado (há aparelho que para de mandar quando a pessoa para).
+  const v = idade > 5 ? 0 : seta.fix.v;
+  if (v > 1) { parado = false; desdeLento = 0; }
+  else if (v < 0.5) { desdeLento ||= t; if (t - desdeLento > 2000) parado = true; }
+  if (v > 4) deCarro = true;
+  if (v > 0.6 && v < 2.5) { desdeAndando ||= t; if (t - desdeAndando > 8000) deCarro = false; } else desdeAndando = 0;
+  const lida = parado && !deCarro && !simulacao ? bussola.leitura(t, anguloTela()) : null;
+  modoBussola = !!lida;
+  const alvoRumo = lida ? (lida.az + decl + 360) % 360 : seta.rumo;
+  if (lida) { bussolaInstavel = lida.instavel; larguraLeque += (lida.largura - larguraLeque) * (1 - Math.exp(-dt / 0.6)); desenhaLeque(larguraLeque); }
+  if (elLeque.hasAttribute('hidden') === modoBussola) elLeque.toggleAttribute('hidden', !modoBussola);   // SVG não tem .hidden
+  rumoTela = rumoTela == null ? alvoRumo : (rumoTela + difAng(rumoTela, alvoRumo) * (1 - Math.exp(-dt / (lida ? 0.15 : 0.3))) + 360) % 360;
+  const rumoMostrado = rumoTela;
   const kmh = vMostrada * 3.6;
   zoomAuto += (interp(kmh, [0, 35, 80, 110], [16.8, 16.3, 15.0, 14.6]) - zoomAuto) * (1 - Math.exp(-dt / 2.5));
   pitchAuto += (interp(kmh, [0, 35, 80, 110], [45, 48, 55, 58]) - pitchAuto) * (1 - Math.exp(-dt / 2.5));
@@ -184,7 +232,7 @@ function quadro(t) {
   // Parado e sem mudança: não redesenha (poupa bateria).
   const c = mapa.getCenter();
   if (!transicao && Math.abs(c.lng - alvoCam.center[0]) < 1e-7 && Math.abs(c.lat - alvoCam.center[1]) < 1e-7
-      && Math.abs(difAng(mapa.getBearing(), alvoCam.bearing)) < 0.05 && Math.abs(mapa.getZoom() - alvoCam.zoom) < 0.002
+      && Math.abs(difAng(mapa.getBearing(), alvoCam.bearing)) < (modoBussola ? 0.4 : 0.05) && Math.abs(mapa.getZoom() - alvoCam.zoom) < 0.002
       && Math.abs(mapa.getPitch() - alvoCam.pitch) < 0.05) return;
   mapa.jumpTo(alvoCam);
 }
@@ -243,9 +291,11 @@ let fechaCartao = null;
 mapa.on('click', async e => {
   const { lng, lat } = e.lngLat;
   const [c30, c10] = await Promise.all([classeEm(lng, lat, 30), classeEm(lng, lat, 10)]);
-  const linha = (c, t) => `<li><i style="background:${c ? c.corMapa : '#ccc'}"></i><span>${c ? c.nome : 'Sem dado'}</span><small>${t}</small></li>`;
+  // Uma resposta só: a do mapa que está na tela; o outro aparece embaixo se discordar.
+  const [principal, outro, nomeOutro] = prefs.mapa === 30 ? [c30, c10, '10 m'] : [c10, c30, '30 m'];
   const d = seta.pos ? distancia(paraLL(seta.pos[0], seta.pos[1]), [lng, lat]) : null;
-  $('cartao-lista').innerHTML = linha(c30, '30 m') + linha(c10, '10 m');
+  $('cartao-lista').innerHTML = `<li><i style="background:${principal ? principal.corMapa : '#ccc'}"></i><span>${principal ? principal.nome : 'Sem dado aqui'}</span></li>`
+    + (outro && principal && outro.codigo !== principal.codigo ? `<li class="outro">No mapa de ${nomeOutro}: ${outro.nome}</li>` : '');
   $('cartao-dist').textContent = d === null ? '' : d < 1000 ? `a ${Math.round(d / 10) * 10} m` : `a ${(d / 1000).toFixed(1).replace('.', ',')} km`;
   $('cartao').hidden = false;
   pino.setLngLat(e.lngLat).addTo(mapa);
@@ -292,21 +342,36 @@ function mostraInterface() {
 }
 function ligaGps() {
   if (simulacao) paraSimulacao();
-  if (!('geolocation' in navigator)) { $('gps').hidden = false; $('gps').textContent = 'Este navegador não dá a localização'; return; }
-  $('gps').hidden = false; $('gps').textContent = 'Procurando GPS…';
+  $('ajuda-gps').hidden = true;
+  if (vigiaGps !== null) navigator.geolocation.clearWatch(vigiaGps);
+  if (!('geolocation' in navigator)) { estadoGps = 'Este navegador não dá a localização'; atualizaAviso(); return; }
+  estadoGps = 'Procurando sua posição…'; atualizaAviso();
   vigiaGps = navigator.geolocation.watchPosition(
-    p => { if (!simulacao) recebe(p.coords.longitude, p.coords.latitude, p.coords.speed, p.coords.heading, p.coords.accuracy); },
-    e => { $('gps').hidden = false; $('gps').textContent = e.code === 1 ? 'Sem permissão de localização' : 'GPS indisponível'; },
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    p => { estadoGps = ''; $('ajuda-gps').hidden = true; if (!simulacao) recebe(p.coords.longitude, p.coords.latitude, p.coords.speed, p.coords.heading, p.coords.accuracy); registro?.gpsNoRegistro(p.coords); },
+    e => {
+      estadoGps = e.code === 1 ? 'Sem permissão de localização' : e.code === 2 ? 'Localização desligada no celular' : 'Ainda procurando. Fique em lugar aberto.';
+      if (e.code !== 3) $('ajuda-gps').hidden = false;
+      atualizaAviso();
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
-$('comeca').onclick = () => { mostraInterface(); telaAcesa(); ligaGps(); };
+$('tenta-gps').onclick = ligaGps;
+// Bússola: no iPhone precisa de permissão pedida num toque; no Android vem direto.
+async function ligaBussola() {
+  try { if (window.DeviceOrientationEvent?.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
+  const trata = e => e.absolute ? bussola.absoluta(e, performance.now(), anguloTela()) : bussola.relativa(e, performance.now(), anguloTela());
+  addEventListener('deviceorientation', trata);
+  addEventListener('deviceorientationabsolute', trata);
+}
+$('comeca').onclick = () => { ligaBussola(); mostraInterface(); telaAcesa(); ligaGps(); iniciaRegistroSePedido(); };
 $('so-simula').onclick = () => { mostraInterface(); telaAcesa(); simula(); };
 $('simula').onclick = () => { fechaFolha(); simula(); };
 
 // Viagem de demonstração pela rota real: uma leitura por segundo simulado, com ruído de GPS.
 // Com rapidez r, cada leitura chega a cada 1/r s e o carro anda r vezes mais rápido no mapa.
 async function simula(rapidez = 1, inicioKm = 0) {
-  const rota = (await (await fetch('dados/trajeto-demo.json')).json()).coordenadas;
+  if (!AREA.demo) return;
+  const rota = (await (await fetch(PASTA + 'trajeto-demo.json')).json()).coordenadas;
   const acum = [0];
   for (let i = 1; i < rota.length; i++) acum.push(acum[i - 1] + distancia(rota[i - 1], rota[i]));
   const total = acum.at(-1);
@@ -322,9 +387,22 @@ async function simula(rapidez = 1, inicioKm = 0) {
     const ruido = anda(p[0], p[1], Math.random() * 360, Math.random() * 4);
     recebe(ruido[0], ruido[1], kmh / 3.6, rumoEntre(rota[i], rota[i + 1]) + (Math.random() - 0.5) * 4, 5);
   }, 1000 / rapidez);
-  atualizaGps(5);
+  atualizaAviso();
 }
 function paraSimulacao() { clearInterval(simulacao); simulacao = null; fatorSim = 1; $('gps').hidden = false; $('gps').textContent = 'Simulação terminada'; }
+for (const id of ['simula', 'so-simula']) { $(id).hidden = !AREA.demo; if (AREA.demo) $(id).textContent = id === 'simula' ? AREA.demo : 'Ver uma simulação'; }
+
+// ---------- #registro: grava os sensores para medir a deriva do giroscópio ----------
+let registro = null;
+async function iniciaRegistroSePedido() {
+  if (!/registro/.test(location.hash) || registro) return;
+  registro = await import('./registro.js?v=5');
+  await registro.iniciaRegistro();
+  $('registro-sec').hidden = false;
+  setInterval(() => { $('registro-situacao').textContent = registro.situacaoRegistro(); }, 2000);
+  $('registro-baixa').onclick = () => registro.baixaRegistro();
+  $('registro-apaga').onclick = async () => { if (confirm('Apagar o registro guardado neste celular?')) { await registro.apagaRegistro(); } };
+}
 // #simular, #simular=4 (4 vezes mais rápido) ou #simular=1&km=20 (começa no km 20).
 const pedidoSim = location.hash.match(/simular(?:=(\d+))?(?:&km=(\d+))?/);
 if (pedidoSim) { mostraInterface(); simula(+(pedidoSim[1] || 1), +(pedidoSim[2] || 0)); }
@@ -334,19 +412,48 @@ if ('serviceWorker' in navigator) {
   mapa.once('idle', () => navigator.serviceWorker.register('sw.js').then(() => preparaOffline())
     .catch(e => { $('offline').textContent = 'Sem uso off-line: ' + e.message; }));
 }
+const avisaBaixa = (txt, ms) => { const b = $('baixando'); b.textContent = txt; b.hidden = !txt; clearTimeout(b.fecha); if (ms) b.fecha = setTimeout(() => { b.hidden = true; }, ms); };
 async function preparaOffline() {
+  navigator.storage?.persist?.().catch(() => {});      // pede ao navegador para não apagar os mapas
   const cache = await caches.open(CACHE_MAPAS);
   const lista = [URLS.base, URLS[30], URLS[10]];
-  let feitos = 0;
-  for (const u of lista) {
-    if (await cache.match(u)) { feitos++; continue; }
-    $('offline').textContent = `Baixando os mapas para usar sem sinal (${feitos + 1} de ${lista.length})…`;
-    try {
+  // Arquivos de mapa que não são de nenhuma região atual (versões antigas) saem da memória.
+  const pastas = regioes.map(r => BASE + 'dados/' + r.id + '/');
+  for (const req of await cache.keys()) if (!pastas.some(p => req.url.startsWith(p))) await cache.delete(req);
+  const faltam = [];
+  for (const u of lista) if (!(await cache.match(u))) faltam.push(u);
+  if (!faltam.length) { $('offline').textContent = `Pronto para usar sem sinal na região de ${AREA.nome}.`; return; }
+  // Mostra o progresso na tela principal: quem fecha antes do fim fica sem mapa no pasto.
+  const tamanhos = await Promise.all(faltam.map(u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => +r.headers.get('content-length') || 0).catch(() => 0)));
+  const total = tamanhos.reduce((a, b) => a + b, 0) || 1;
+  let baixados = 0;
+  const mostra = () => {
+    const txt = `Guardando o mapa para usar sem sinal… ${Math.min(99, Math.round(100 * baixados / total))}%`;
+    avisaBaixa(txt); $('offline').textContent = txt + ' Deixe a página aberta.';
+  };
+  try {
+    for (const u of faltam) {
       const r = await fetch(u, { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
-      await cache.put(u, r);
-      feitos++;
-    } catch (e) { $('offline').textContent = 'Não consegui baixar os mapas agora. Tento de novo na próxima vez.'; return; }
+      const leitor = r.body.getReader(), partes = [];
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        partes.push(value); baixados += value.length; mostra();
+      }
+      const cab = { 'Content-Type': 'application/octet-stream' };
+      if (r.headers.get('etag')) cab.ETag = r.headers.get('etag');
+      await cache.put(u, new Response(new Blob(partes), { headers: cab }));
+    }
+  } catch (e) {
+    avisaBaixa('Não consegui guardar o mapa agora. Abra de novo com internet.', 10000);
+    $('offline').textContent = 'Não consegui guardar os mapas agora. Abra a página de novo com internet (de preferência Wi-Fi).';
+    return;
   }
-  $('offline').textContent = 'Pronto para usar sem sinal entre Goiânia e Inhumas.';
+  avisaBaixa('Pronto: o mapa funciona sem sinal.', 6000);
+  $('offline').textContent = `Pronto para usar sem sinal na região de ${AREA.nome}.`;
 }
+
+// Tudo carregado: libera o botão (até aqui ele mostra "Carregando…").
+$('comeca').disabled = false; $('comeca').textContent = 'Começar';
+document.body.dataset.pronto = '1';

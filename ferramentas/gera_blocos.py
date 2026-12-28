@@ -3,7 +3,7 @@
 Cada pixel do bloco recebe a classe do pixel original mais próximo do seu centro (sem média).
 Nos zooms menores, cada pixel recebe a classe mais frequente dos quatro de baixo.
 A cor de cada classe é a da legenda oficial, então a página lê a classe pela cor.
-Uso: python -I ferramentas/gera_blocos.py
+Uso: python -I ferramentas/gera_blocos.py <região>
 """
 import io, json, math, os, sys
 import numpy as np, rasterio
@@ -16,7 +16,8 @@ sys.path.insert(0, AQUI)
 from legenda import CLASSES
 
 RAIZ = os.path.dirname(AQUI)
-AREA = json.load(open(os.path.join(AQUI, 'area.json'), encoding='utf-8'))
+from regiao import regiao
+AREA = regiao()
 ZMAX, ZMIN, T = 14, 10, 256
 MAPAS = {
     'c11_30m': ('MapBiomas Coleção 11 (30 m), 2025', 'projects/mapbiomas-public/assets/brazil/lulc/collection11/mapbiomas_brazil_collection11_coverage_v3'),
@@ -50,7 +51,7 @@ def png(bloco):
     buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True, transparency=0); return buf.getvalue()
 
 for nome, (titulo, asset) in MAPAS.items():
-    with rasterio.open(os.path.join(RAIZ, 'bruto', nome + '.tif')) as src:
+    with rasterio.open(os.path.join(AREA['bruto'], nome + '.tif')) as src:
         A = src.read(1); tr = src.transform
     x0, x1 = int(lon2x(AREA['oeste'], ZMAX)), int(lon2x(AREA['leste'], ZMAX))
     y0, y1 = int(lat2y(AREA['norte'], ZMAX)), int(lat2y(AREA['sul'], ZMAX))
@@ -82,7 +83,7 @@ for nome, (titulo, asset) in MAPAS.items():
         M = moda4(M[0::2, 0::2], M[0::2, 1::2], M[1::2, 0::2], M[1::2, 1::2])
         z, ox, oy = z - 1, ox // 2, oy // 2
 
-    saida = os.path.join(RAIZ, 'docs', 'dados', nome + '.pmtiles')
+    saida = os.path.join(AREA['dados'], nome + '.pmtiles')
     with open(saida, 'wb') as f:
         w = Writer(f)
         for tid in sorted(blocos): w.write_tile(tid, blocos[tid])

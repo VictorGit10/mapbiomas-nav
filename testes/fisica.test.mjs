@@ -77,3 +77,26 @@ for (const [nome, traj, dur, op] of casos) {
   console.log('\n' + nome);
   console.table({ antiga: roda(traj, dur, SetaV1, op), nova: roda(traj, dur, Seta, op) });
 }
+
+// A pé, com GPS que não manda velocidade nem rumo (acontece em alguns aparelhos):
+// parada, a seta não pode tremer nem girar; andando a 1,3 m/s, tem de achar o rumo.
+{
+  semente = 11;
+  const s = new Seta(), dt = 1 / 60;
+  let maxDesl = 0, maxGps = 0, giros = 0, girandoAntes = false;
+  for (let t = 0; t <= 60; t += dt) {
+    if (Math.abs(t - Math.round(t)) < dt / 2) { const x = gauss() * 4, y = gauss() * 4; if (t > 3) maxGps = Math.max(maxGps, Math.hypot(x, y)); s.leitura(x, y, NaN, NaN, 6, t); }
+    s.passo(t, dt);
+    if (t > 3) maxDesl = Math.max(maxDesl, Math.hypot(...s.pos));
+    if (s.girando && !girandoAntes) giros++; girandoAntes = s.girando;
+  }
+  const a = new Seta();
+  for (let t = 0; t <= 40; t += dt) {
+    if (Math.abs(t - Math.round(t)) < dt / 2) a.leitura(1.3 * t * Math.sin(1) + gauss() * 3, 1.3 * t * Math.cos(1) + gauss() * 3, NaN, NaN, 5, t);
+    a.passo(t, dt);
+  }
+  const erroRumo = Math.abs(difAng(a.rumo, 57.3));
+  console.log(`\nA pé sem velocidade do GPS: parada, a seta se afasta no máximo ${maxDesl.toFixed(1)} m (o GPS pulou até ${maxGps.toFixed(1)} m) e começa a girar ${giros} vez(es);`
+    + ` andando a 1,3 m/s, erro de rumo ${erroRumo.toFixed(0)}°`);
+  if (giros > 0 || maxDesl > 0.8 * maxGps || erroRumo > 25) { console.log('FALHOU'); process.exitCode = 1; }
+}

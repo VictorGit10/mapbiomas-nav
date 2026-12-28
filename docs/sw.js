@@ -1,10 +1,10 @@
 // Guarda a página e os mapas para uso sem sinal.
 // Os .pmtiles são lidos aos pedaços (cabeçalho Range): com o arquivo inteiro guardado, o pedaço sai daqui.
-const versao = 'nav-4';
+const versao = 'nav-7';
 const MAPAS = 'mapas-v2';          // o mesmo nome de CACHE_MAPAS no app.js
-const PAGINA = ['./', 'index.html', 'app.js?v=3', 'fisica.js?v=3', 'estilo.css?v=3', 'vendor/maplibre-gl.css?v=3', 'vendor/pmtiles.js?v=3',
+const PAGINA = ['./', 'index.html', 'app.js?v=5', 'fisica.js?v=5', 'bussola.js?v=5', 'declinacao.js?v=5', 'registro.js?v=5', 'estilo.css?v=5', 'vendor/maplibre-gl.css?v=5', 'vendor/pmtiles.js?v=5',
   'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', 'vendor/maplibre-gl-shared.mjs',
-  'dados/estilo-base.json', 'dados/legenda.json', 'dados/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
+  'dados/estilo-base.json', 'dados/legenda.json', 'dados/regioes.json', 'dados/goiania-inhumas/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
   'icones/light.json', 'icones/light.png', 'icones/light@2x.json', 'icones/light@2x.png',
   ...['Regular', 'Medium', 'Italic'].flatMap(f => ['0-255', '256-511', '8192-8447'].map(r => `fontes/Noto%20Sans%20${f}/${r}.pbf`))];
 
@@ -13,7 +13,8 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== versao && k !== MAPAS) await caches.delete(k);
+    // Só os caches desta página: o endereço victorgit10.github.io é compartilhado com outros sites.
+    for (const k of await caches.keys()) if (k.startsWith('nav-') && k !== versao) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -48,10 +49,22 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   if (url.pathname.endsWith('.pmtiles')) { e.respondWith(pedaco(e.request)); return; }
-  // Página: rede primeiro (para pegar versão nova), guardado se faltar sinal.
-  e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const copia = r.clone(); caches.open(versao).then(c => c.put(e.request, copia)); }
-    return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true })
-    .then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : new Response('', { status: 404 })))));
+  // Arquivos com versão no nome (?v=) e bibliotecas: o guardado vale, sem esperar a rede.
+  const fixo = url.search.includes('v=') || /\/(vendor|fontes|icones)\//.test(url.pathname);
+  e.respondWith((async () => {
+    // (o MapLibre pede o worker com ?v=<versão dele>, que não é o endereço guardado)
+    if (fixo) { const g = await caches.match(e.request) || (url.pathname.includes('/vendor/') && await caches.match(e.request, { ignoreSearch: true })); if (g) return g; }
+    // O resto (a página e as listas): rede, mas com sinal fraco desiste em 4 s e usa o guardado.
+    const rede = fetch(e.request).then(r => {
+      if (r.ok) { const copia = r.clone(); caches.open(versao).then(c => c.put(e.request, copia)); }
+      return r;
+    });
+    const guardado = () => caches.match(e.request, { ignoreSearch: true })
+      .then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : null));
+    try {
+      return await Promise.race([rede, new Promise((_, ruim) => setTimeout(() => ruim(new Error('lento')), 4000))]);
+    } catch {
+      return (await guardado()) || rede.catch(() => new Response('', { status: 404 }));
+    }
+  })());
 });

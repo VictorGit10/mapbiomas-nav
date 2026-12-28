@@ -27,11 +27,28 @@ export function arco(h, w, v, tau) {
   return [v / wr * (Math.cos(h0) - Math.cos(h0 + wr * tau)), v / wr * (Math.sin(h0 + wr * tau) - Math.sin(h0))];
 }
 
+// Velocidade e rumo pela reta de mínimos quadrados das posições (x, y) contra o tempo, ou null se o
+// movimento não se distingue do ruído.
+export function movimento(hist, precisao) {
+  const n = hist.length;
+  if (n < 4 || hist[n - 1].t - hist[0].t < 3) return null;
+  const tm = hist.reduce((s, h) => s + h.t, 0) / n, xm = hist.reduce((s, h) => s + h.x, 0) / n, ym = hist.reduce((s, h) => s + h.y, 0) / n;
+  let stt = 0, stx = 0, sty = 0;
+  for (const h of hist) { const dt = h.t - tm; stt += dt * dt; stx += dt * (h.x - xm); sty += dt * (h.y - ym); }
+  const bx = stx / stt, by = sty / stt;
+  let sse = 0;
+  for (const h of hist) { const dt = h.t - tm; sse += (h.x - xm - bx * dt) ** 2 + (h.y - ym - by * dt) ** 2; }
+  const sigma = Math.max(Math.sqrt(sse / (2 * (n - 2))), (precisao || 0) / 3);   // por eixo
+  const v = Math.hypot(bx, by), erro = sigma / Math.sqrt(stt);
+  if (v < 0.5 || v < 2.5 * erro) return null;
+  return { v, rumo: (grau(Math.atan2(bx, by)) + 360) % 360 };
+}
+
 export class Seta {
   constructor(omega = 2.2) {
     this.omega = omega;
     this.fix = null;      // última leitura aceita: {x, y, v, rumo, precisao, t}
-    this.bruta = null;    // última leitura recebida, para velocidade e rumo que faltem
+    this.hist = [];       // leituras brutas dos últimos 6 s, para velocidade e rumo que faltem
     this.pos = null; this.vel = [0, 0];
     this.rumo = 0; this.girando = false;
   }
@@ -39,13 +56,16 @@ export class Seta {
   // Leitura do GPS. `t` em segundos; `fator` > 1 só na simulação acelerada.
   // Devolve a velocidade usada (m/s), ou null se a leitura foi ignorada.
   leitura(mx, my, v, rumo, precisao, t, fator = 1) {
-    const b = this.bruta;
-    if (!Number.isFinite(v) && b) v = Math.hypot(mx - b.x, my - b.y) / Math.max(0.3, t - b.t);
-    if (!Number.isFinite(v)) v = 0;
+    // Sem velocidade ou rumo do GPS: reta ajustada às leituras dos últimos 10 s. Só conta como
+    // movimento se passar de 2,5 vezes a incerteza da reta; senão o ruído de uns metros viraria
+    // km/h e a seta tremeria e giraria parada.
+    this.hist.push({ x: mx, y: my, t });
+    while (this.hist.length > 2 && t - this.hist[0].t > 10) this.hist.shift();
+    const reta = movimento(this.hist, precisao);
+    if (!Number.isFinite(v)) v = reta ? reta.v : 0;
     let r = Number.isFinite(rumo) && v > 1 ? rumo : null;
-    if (r === null && b && Math.hypot(mx - b.x, my - b.y) > 8) r = (grau(Math.atan2(mx - b.x, my - b.y)) + 360) % 360;
+    if (r === null && reta) r = reta.rumo;
     if (r === null) r = this.fix?.rumo ?? 0;
-    if (!b || Math.hypot(mx - b.x, my - b.y) > 3) this.bruta = { x: mx, y: my, t };
     const f = this.fix;
     // Leitura ruim logo depois de uma boa: ignora.
     if (f && precisao > 60 && f.precisao < 30 && t - f.t < 5) return null;
@@ -61,7 +81,8 @@ export class Seta {
         x = px + (mx - px) * w; y = py + (my - py) * w;
       }
     }
-    if (v > 1.8) this.girando = true; else if (v < 0.8) this.girando = false;
+    // Gira a partir de passo de caminhada (1 m/s); abaixo de 0,6 m/s o rumo do GPS não presta.
+    if (v > 1) this.girando = true; else if (v < 0.6) this.girando = false;
     // Taxa de giro pelas duas últimas leituras (curvas), suavizada e limitada.
     let taxa = 0;
     if (f && v > 2 && t - f.t > 0.2 && t - f.t < 3) {

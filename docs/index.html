@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#1b1f24">
-<title>MapBiomas na estrada</title>
+<title>MapBiomas em campo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="vendor/maplibre-gl.css?v=3">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="vendor/maplibre-gl.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=5">
 </head>
 <body>
 <div id="mapa"></div>
 <div id="nevoa"></div>
-<div id="aviso-area" hidden>Fora da área do mapa (Goiânia a Inhumas)</div>
+<div id="baixando" role="status" hidden></div>
+<div id="aviso-area" hidden>Fora da área do mapa (<span class="nome-regiao"></span>)</div>
 
 <section id="cartao" hidden>
   <div class="cartao-topo"><b>MapBiomas 2025</b><small id="cartao-dist"></small>
@@ -29,6 +30,12 @@
     <button id="menu" aria-label="Opções"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
 </footer>
+<section id="ajuda-gps" hidden>
+  <b>A página precisa da sua localização</b>
+  <p>No Android: toque no cadeado ao lado do endereço, depois em Permissões, e libere a Localização. Confira também se a localização do celular está ligada.</p>
+  <p>No iPhone: Ajustes, Privacidade, Serviços de Localização, Safari: "Ao Usar o App".</p>
+  <button id="tenta-gps" class="largo">Tentar de novo</button>
+</section>
 <button id="recentra" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg>Recentralizar</button>
 
 <div id="fundo" hidden></div>
@@ -38,7 +45,12 @@
   <label class="linha">Opacidade <input id="opacidade" type="range" min="0" max="100" value="70"></label>
   <label class="linha"><input id="mostra-mb" type="checkbox" checked> Mostrar o MapBiomas</label>
   <p id="offline">Preparando para usar sem sinal…</p>
-  <button id="simula" class="largo secundario">Simular a viagem Goiânia → Inhumas</button>
+  <section id="registro-sec" hidden>
+    <p id="registro-situacao">Gravando sensores…</p>
+    <button id="registro-baixa" class="largo secundario">Baixar registro</button>
+    <button id="registro-apaga" class="largo secundario">Apagar registro</button>
+  </section>
+  <button id="simula" class="largo secundario" hidden>Simular a viagem</button>
   <h3>Classes nesta área</h3>
   <ul id="legenda"></ul>
   <p class="fonte">30 m: MapBiomas Coleção 11. 10 m: MapBiomas 10 m Coleção 4 (beta). Mapa anual de 2025, CC-BY 4.0; a Área Urbanizada aparece num tom mais suave que o oficial. Ruas: © OpenStreetMap, Protomaps. A classe de um pixel pode estar errada, sobretudo na beira da estrada.</p>
@@ -47,16 +59,23 @@
 
 <section id="abertura">
   <div>
-    <h1>MapBiomas na estrada</h1>
-    <p>Mostra onde você está sobre o mapa do MapBiomas 2025, de Goiânia a Inhumas. Toque no mapa para ver a classe de um lugar.</p>
-    <p class="alerta">Para quem vai de passageiro. Quem dirige não deve olhar a tela.</p>
-    <p>A página pede a sua localização e mantém a tela acesa. A posição fica só neste celular.</p>
-    <button id="comeca" class="largo">Começar</button>
-    <button id="so-simula" class="largo secundario">Ver uma simulação</button>
+    <h1>MapBiomas em campo</h1>
+    <p>Mostra onde você está sobre o mapa de uso da terra do MapBiomas 2025, na região de <b class="nome-regiao"></b>.</p>
+    <ul class="como">
+      <li>Toque num lugar do mapa para ver o que o MapBiomas diz que tem ali.</li>
+      <li>Parado, o leque azul mostra para onde o celular aponta.</li>
+      <li>Depois da primeira vez, funciona sem sinal.</li>
+    </ul>
+    <p class="alerta">No carro, só para quem vai de passageiro.</p>
+    <p class="miudo">A página pede a sua localização e mantém a tela acesa. A posição fica só neste celular.</p>
+    <button id="comeca" class="largo" disabled>Carregando…</button>
+    <p id="abertura-erro" class="alerta" hidden>O mapa não abriu. Confira a internet e recarregue a página. Se continuar, atualize o Chrome (ou o Safari).</p>
+    <button id="so-simula" class="largo secundario" hidden>Ver uma simulação</button>
   </div>
 </section>
 
-<script src="vendor/pmtiles.js?v=3"></script>
-<script type="module" src="app.js?v=3"></script>
+<script>setTimeout(() => { if (!document.body.dataset.pronto) { document.getElementById('abertura-erro').hidden = false; document.getElementById('comeca').textContent = 'Ainda carregando…'; } }, 25000);</script>
+<script src="vendor/pmtiles.js?v=5"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

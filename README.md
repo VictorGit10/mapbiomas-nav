@@ -1,41 +1,62 @@
-# MapBiomas na estrada
+# MapBiomas em campo
 
-Página web de navegação que mostra, enquanto se anda de carro, o que o MapBiomas 2025 diz de cada lado da estrada. Por enquanto cobre o trecho de **Goiânia a Inhumas** (GO).
+Página web que mostra onde você está, e para onde está olhando, sobre o mapa de uso da terra do MapBiomas 2025. Serve tanto andando a pé quanto de carro, como passageiro.
 
-Página: https://victorgit10.github.io/mapbiomas-nav/ (simulação: `#simular`, ou `#simular=4` para ir 4 vezes mais rápido).
+Por enquanto cobre duas regiões em Goiás:
+- **Goiânia a Inhumas:** https://victorgit10.github.io/mapbiomas-nav/?regiao=goiania-inhumas
+- **Caldas Novas:** https://victorgit10.github.io/mapbiomas-nav/?regiao=caldas-novas
+
+Sem `?regiao=`, a página abre a última região usada. Se a pessoa chegar a outra região da lista, o mapa troca sozinho. A simulação de viagem fica em `#simular` (`#simular=4` vai 4 vezes mais rápido) e só existe para Goiânia a Inhumas.
 
 ## O que ela faz
-- Mapa com ruas e estradas (OpenStreetMap, pelo Protomaps), girando com o rumo do carro, inclinado e com a seta no terço de baixo, como num navegador de trânsito.
-- Camada do MapBiomas por baixo das ruas: **30 m** (Coleção 11) ou **10 m** (Coleção 4, beta), ano de 2025. O botão "30 m / 10 m" troca.
-- Tocar no mapa mostra a classe daquele ponto nos dois mapas, num cartão fixo, com a distância.
-- A seta anda suave entre as leituras do GPS (`docs/fisica.js`): prevê em arco pela velocidade, pela taxa de giro e pela aceleração, e uma mola sem folga a leva até lá. Não fica para trás nas retas nem dá ré ao parar. `node testes/fisica.test.mjs` compara com a física da primeira versão.
-- Ruas com borda escura, rodovias em âmbar, rios por cima do MapBiomas e a Área Urbanizada num tom mais suave que o oficial (a cor oficial fica em `legenda.json`).
-- Depois da primeira visita funciona sem sinal: a página e os mapas (cerca de 20 MB) ficam guardados no celular.
-- A posição é lida no aparelho e não é enviada a lugar nenhum.
+- **Mapa:** ruas e estradas do OpenStreetMap (pelo Protomaps), por baixo delas o MapBiomas 2025 de **30 m** (Coleção 11) ou de **10 m** (Coleção 4, beta). O botão "30 m / 10 m" troca.
+- **Tocar no mapa** mostra a classe daquele ponto no mapa que está na tela, com a distância. Se o outro mapa discordar, aparece embaixo.
+- **Andando** (acima de 1 m/s), a seta e o mapa seguem o rumo do GPS, inclinados como num navegador de trânsito. **Parado** por 2 s, seguem a bússola, com um leque azul na direção em que o celular aponta. É a regra do Organic Maps.
+  - O leque fica mais largo quando a bússola oscila, e aí aparece o aviso "Bússola instável: afaste-se de metal". A medida é a diferença entre a bússola e o giroscópio nos últimos 3 s (`docs/bussola.js`).
+  - O aviso pega a oscilação, mas não um erro constante, como o de dentro do carro. Por isso, depois de andar a mais de 4 m/s, a seta fica com o último rumo do GPS até a pessoa caminhar uns 8 s (num semáforo ou porteira, ela não gira para a direção errada).
+  - No iPhone, vale `webkitCompassHeading` (alto do aparelho); precisão negativa é leitura inválida e é ignorada.
+  - Celular em pé: vale a câmera de trás. Deitado: vale o alto da tela.
+  - Norte verdadeiro pelo WMM2025 (`docs/declinacao.js`, o mesmo do GeoGo).
+- **A seta anda suave entre as leituras do GPS** (`docs/fisica.js`): prevê em arco pela velocidade, pela taxa de giro e pela aceleração. Se o GPS não mandar velocidade nem rumo, eles saem de uma reta ajustada aos últimos 10 s, que só conta como movimento se passar do ruído. `node testes/fisica.test.mjs` compara com a física da primeira versão e testa a pé.
+- **Funciona sem sinal depois da primeira visita:** a página e os mapas da região (de 20 a 25 MB) ficam guardados no celular. O progresso aparece no alto da tela até "Pronto: o mapa funciona sem sinal". Com sinal fraco, o service worker espera a rede no máximo 4 s e usa o guardado.
+- **Sem permissão de localização**, aparece o passo a passo para liberar, com "Tentar de novo".
+- **A posição é lida no aparelho** e não vai para lugar nenhum.
 
-Feita para o passageiro. Quem dirige não deve olhar a tela.
+No carro, é só para quem vai de passageiro.
+
+### Para pesquisa: `#registro`
+Com `#registro` no endereço, a página grava os sensores a 20 Hz enquanto estiver aberta, para medir quanto o giroscópio deriva e quanto a bússola erra no carro (`docs/registro.js`):
+- orientação relativa e absoluta (quatérnios do Generic Sensor e ângulos W3C);
+- giroscópio;
+- GPS;
+- quando a página some e volta.
+
+Tudo fica no celular até alguém tocar em "Baixar registro" no menu. O arquivo tem a posição: não publicar.
 
 ## Dados
+Cada região tem uma pasta `docs/dados/<região>/`, e a lista com nome, limites e centro fica em `docs/dados/regioes.json`.
+
 | Arquivo | Origem |
 |---|---|
-| `docs/dados/c11_30m.pmtiles` | Earth Engine `projects/mapbiomas-public/assets/brazil/lulc/collection11/mapbiomas_brazil_collection11_coverage_v3`, banda `classification_2025` |
-| `docs/dados/c4_10m.pmtiles` | Earth Engine `projects/mapbiomas-public/assets/brazil/lulc_10m/collection4/mapbiomas_10m_collection4_coverage_v1`, banda `classification_2025` |
-| `docs/dados/base.pmtiles` | Recorte do mapa diário do Protomaps (OpenStreetMap) |
-| `docs/dados/legenda.json` | PDFs oficiais "Códigos das classes da legenda" (Coleção 11 e 10 m Coleção 4) |
-| `docs/dados/trajeto-demo.json` | Rota de carro de Goiânia a Inhumas pelo OSRM, só para a simulação |
+| `<região>/c11_30m.pmtiles` | Earth Engine `projects/mapbiomas-public/assets/brazil/lulc/collection11/mapbiomas_brazil_collection11_coverage_v3`, banda `classification_2025` |
+| `<região>/c4_10m.pmtiles` | Earth Engine `projects/mapbiomas-public/assets/brazil/lulc_10m/collection4/mapbiomas_10m_collection4_coverage_v1`, banda `classification_2025` |
+| `<região>/base.pmtiles` | Recorte do mapa diário do Protomaps (OpenStreetMap) |
+| `goiania-inhumas/trajeto-demo.json` | Rota de Goiânia a Inhumas pelo OSRM, só para a simulação |
+| `legenda.json` | PDFs oficiais "Códigos das classes da legenda" (Coleção 11 e 10 m Coleção 4) |
 
-Os blocos do MapBiomas são PNG com a cor de exibição de cada classe (`corMapa` em `legenda.json`; é a oficial, menos a da Área Urbanizada); a página lê a classe pela cor. Cada pixel do bloco recebe a classe do pixel original mais próximo, sem média; nos zooms menores, a classe mais frequente.
+Os blocos do MapBiomas são PNG com a cor de exibição de cada classe (`corMapa` em `legenda.json`). É a cor oficial, menos a da Área Urbanizada, e a página lê a classe pela cor. Cada pixel do bloco recebe a classe do pixel original mais próximo, sem média; nos zooms menores, recebe a classe mais frequente. A área de Caldas Novas é o município (limite do FAO GAUL) com uns 8 km de margem.
 
 ## Refazer
 ```
-npm install && npm run vendor                      # bibliotecas, fontes, ícones e estilo
-python -I ferramentas/baixa_mapbiomas.py           # precisa de Earth Engine e GEE_PROJECT
-python -I ferramentas/gera_blocos.py               # PMTiles do MapBiomas
-python -I ferramentas/recorta_base.py 20261227 15  # mapa de base (data do arquivo do Protomaps, zoom máximo)
-node ferramentas/servidor.mjs                      # teste local em http://localhost:8765
-node testes/fisica.test.mjs                        # física da seta
+npm install && npm run vendor                                   # bibliotecas, fontes, ícones e estilo
+python -I ferramentas/baixa_mapbiomas.py caldas-novas           # precisa de Earth Engine e GEE_PROJECT
+python -I ferramentas/gera_blocos.py caldas-novas               # PMTiles do MapBiomas
+python -I ferramentas/recorta_base.py caldas-novas 20261227 15  # ruas (data do arquivo do Protomaps, zoom máximo)
+node ferramentas/servidor.mjs                                   # teste local em http://localhost:8765
+node testes/fisica.test.mjs                                     # física da seta
+node testes/bussola.test.mjs <dados.json do GeoGo>              # bússola com leituras reais
 ```
-A área fica em `ferramentas/area.json`. Ao mudar algo em `docs/`, aumentar juntos os `?v=` do `index.html` e a `versao` do `sw.js`; ao mudar os mapas, também `MAPAS` no `sw.js` e o nome do cache em `app.js`.
+Para criar uma região nova, acrescente-a em `docs/dados/regioes.json` e rode os três scripts com o id dela. Ao mudar algo em `docs/`, aumente juntos os `?v=` do `index.html` e a `versao` do `sw.js`.
 
 ## Créditos e licenças
-MapBiomas (CC-BY 4.0) · © colaboradores do OpenStreetMap (ODbL) · Protomaps · MapLibre GL JS (BSD-3) · PMTiles (BSD-3).
+MapBiomas (CC-BY 4.0) · © colaboradores do OpenStreetMap (ODbL) · Protomaps · MapLibre GL JS (BSD-3) · PMTiles (BSD-3) · WMM2025 (NOAA/NCEI, domínio público).

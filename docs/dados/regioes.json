@@ -1,0 +1,6 @@
+[
+ {"id": "goiania-inhumas", "nome": "Goiânia a Inhumas", "oeste": -49.65, "sul": -16.85, "leste": -49.10, "norte": -16.25,
+  "centro": [-49.2550, -16.6799], "demo": "Simular a viagem Goiânia → Inhumas"},
+ {"id": "caldas-novas", "nome": "Caldas Novas", "oeste": -49.00, "sul": -18.14, "leste": -48.37, "norte": -17.40,
+  "centro": [-48.6250, -17.7440]}
+]
