@@ -1,8 +1,8 @@
 // Guarda a página e os mapas para uso sem sinal.
 // Os .pmtiles são lidos aos pedaços (cabeçalho Range): com o arquivo inteiro guardado, o pedaço sai daqui.
-const versao = 'nav-2';
+const versao = 'nav-3';
 const MAPAS = 'mapas-v1';
-const PAGINA = ['./', 'index.html', 'app.js?v=1', 'estilo.css?v=1', 'vendor/maplibre-gl.css?v=1', 'vendor/pmtiles.js?v=1',
+const PAGINA = ['./', 'index.html', 'app.js?v=2', 'estilo.css?v=2', 'vendor/maplibre-gl.css?v=2', 'vendor/pmtiles.js?v=2',
   'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', 'vendor/maplibre-gl-shared.mjs',
   'dados/estilo-base.json', 'dados/legenda.json', 'dados/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
   'icones/light.json', 'icones/light.png', 'icones/light@2x.json', 'icones/light@2x.png',

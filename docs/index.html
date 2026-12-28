@@ -7,17 +7,12 @@
 <title>MapBiomas na estrada</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="vendor/maplibre-gl.css?v=1">
-<link rel="stylesheet" href="estilo.css?v=1">
+<link rel="stylesheet" href="vendor/maplibre-gl.css?v=2">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <div id="mapa"></div>
 
-<!-- Faixas laterais: o que o MapBiomas diz de cada lado da estrada -->
-<header id="faixas" hidden>
-  <div class="faixa" id="esq"><span class="seta">◀</span><span class="cor"></span><div><b>—</b><small></small></div></div>
-  <div class="faixa dir" id="dir"><div><b>—</b><small></small></div><span class="cor"></span><span class="seta">▶</span></div>
-</header>
 <div id="aviso-area" hidden>Fora da área do mapa (Goiânia a Inhumas)</div>
 
 <footer id="painel" hidden>
@@ -46,7 +41,7 @@
 <section id="abertura">
   <div>
     <h1>MapBiomas na estrada</h1>
-    <p>Mostra onde você está e o que o MapBiomas 2025 diz de cada lado da estrada, de Goiânia a Inhumas.</p>
+    <p>Mostra onde você está sobre o mapa do MapBiomas 2025, de Goiânia a Inhumas. Toque no mapa para ver a classe de um lugar.</p>
     <p class="alerta">Para quem vai de passageiro. Quem dirige não deve olhar a tela.</p>
     <p>A página pede a sua localização e mantém a tela acesa. A posição fica só neste celular.</p>
     <button id="comeca" class="largo">Começar</button>
@@ -54,7 +49,7 @@
   </div>
 </section>
 
-<script src="vendor/pmtiles.js?v=1"></script>
-<script type="module" src="app.js?v=1"></script>
+<script src="vendor/pmtiles.js?v=2"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

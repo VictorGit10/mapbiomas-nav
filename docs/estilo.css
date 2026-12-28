@@ -6,18 +6,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e4dc;
 [hidden] { display: none !important; }
 button { font: inherit; cursor: pointer; }
 
-/* Faixas laterais, no alto, como o cartão de manobra do Waze */
-#faixas { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 6px;
-  padding: calc(env(safe-area-inset-top) + 8px) 8px 0; pointer-events: none; z-index: 3; }
-.faixa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-  background: var(--fundo); color: var(--texto); border-radius: 14px; box-shadow: 0 4px 14px #0005; pointer-events: auto; }
-.faixa.dir { justify-content: flex-end; text-align: right; }
-.faixa div { min-width: 0; }
-.faixa b { display: block; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
-.faixa small { display: block; color: var(--suave); font-size: 14px; margin-top: 2px; }
-.faixa .seta { font-size: 16px; color: var(--suave); }
-.faixa .cor { flex: none; width: 18px; height: 18px; border-radius: 5px; border: 2px solid #fff6; background: #555; }
-#aviso-area { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 92px);
+#aviso-area { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 12px);
   background: #b3261e; color: #fff; padding: 8px 14px; border-radius: 20px; z-index: 3; font-size: 15px; white-space: nowrap; }
 
 /* Painel de baixo */
@@ -71,4 +60,4 @@ button { font: inherit; cursor: pointer; }
 .balao b { display: block; }
 .balao span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .maplibregl-ctrl-attrib { font-size: 11px; }
-.maplibregl-ctrl-top-left { top: calc(env(safe-area-inset-top) + 84px); }
+.maplibregl-ctrl-top-left { top: env(safe-area-inset-top); }

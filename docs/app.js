@@ -94,7 +94,7 @@ const mapa = new maplibregl.Map({
   attributionControl: false, fadeDuration: 0, pitchWithRotate: true,
 });
 mapa.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
-// Créditos recolhidos no ícone (i), para não cobrir as faixas.
+// Créditos recolhidos no ícone (i).
 mapa.once('load', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
 mapa.on('error', e => console.warn('mapa:', e.error?.message || e));
 window.mapa = mapa;                       // para inspecionar pelo console
@@ -156,43 +156,13 @@ mapa.on('dragstart', () => { seguindo = false; $('recentra').hidden = false; });
 mapa.on('zoomstart', e => { if (e.originalEvent) { seguindo = false; $('recentra').hidden = false; } });
 $('recentra').onclick = () => { seguindo = true; $('recentra').hidden = true; };
 
-// ---------- faixas laterais ----------
-const PERTO = [60, 100, 150, 220], LONGE = [320, 450, 600, 800], ABERTURA = [-20, 0, 20];
-async function moda(lon, lat, rumo, distancias) {
-  const conta = new Map();
-  for (const d of distancias) for (const da of ABERTURA) {
-    const [x, y] = anda(lon, lat, rumo + da, d);
-    const c = await classeEm(x, y);
-    if (c) conta.set(c.codigo, (conta.get(c.codigo) || 0) + 1);
-  }
-  let melhor = null, n = 0;
-  for (const [k, v] of conta) if (v > n) { melhor = k; n = v; }
-  return melhor;
+// ---------- classe do ponto onde o carro está ----------
+async function atualizaAqui() {
+  if (!mostrado) return;
+  const c = await classeEm(mostrado.lon, mostrado.lat);
+  $('aqui').textContent = c ? `Aqui: ${c.nome}` : naArea([mostrado.lon, mostrado.lat]) ? 'Aqui: sem classe' : '';
 }
-const estadoFaixa = { esq: { mostrado: null, candidato: null }, dir: { mostrado: null, candidato: null } };
-async function atualizaFaixas() {
-  if (!ultimo || !mostrado) return;
-  const { lon, lat } = mostrado;
-  const aqui = await classeEm(lon, lat);
-  $('aqui').textContent = aqui ? `Aqui: ${aqui.nome}` : naArea([lon, lat]) ? 'Aqui: sem classe' : '';
-  for (const [lado, sinal] of [['esq', -1], ['dir', 1]]) {
-    const r = rumoMostrado + sinal * 90;
-    const perto = await moda(lon, lat, r, PERTO), longe = await moda(lon, lat, r, LONGE);
-    const chave = `${perto}|${longe}`, e = estadoFaixa[lado];
-    // Só troca o texto quando a leitura nova se repete (uns 2 s), para não piscar.
-    if (chave !== e.mostrado) {
-      if (chave === e.candidato || e.mostrado === null) { e.mostrado = chave; desenhaFaixa(lado, perto, longe); }
-      else e.candidato = chave;
-    } else e.candidato = null;
-  }
-}
-function desenhaFaixa(lado, perto, longe) {
-  const el = $(lado), cp = porCodigo[perto], cl = porCodigo[longe];
-  el.querySelector('b').textContent = cp ? cp.nome : 'Sem dado';
-  el.querySelector('small').textContent = cl && longe !== perto ? `depois ${cl.nome}` : '';
-  el.querySelector('.cor').style.background = cp ? cp.cor : '#555';
-}
-setInterval(() => atualizaFaixas().catch(console.error), 1000);
+setInterval(() => atualizaAqui().catch(console.error), 1000);
 
 // ---------- toque no mapa: a classe daquele ponto nos dois mapas ----------
 mapa.on('click', async e => {
@@ -208,7 +178,6 @@ function aplicaCamada() {
   for (const m of [30, 10]) mapa.setLayoutProperty('mb' + m, 'visibility', prefs.mostra && prefs.mapa === m ? 'visible' : 'none');
   $('troca-mapa').textContent = prefs.mapa + ' m';
   salvaPrefs();
-  for (const e of Object.values(estadoFaixa)) { e.mostrado = null; e.candidato = null; }
 }
 $('troca-mapa').onclick = () => { prefs.mapa = prefs.mapa === 30 ? 10 : 30; aplicaCamada(); };
 $('opacidade').value = prefs.opacidade;
@@ -233,7 +202,7 @@ async function telaAcesa() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (vigiaGps !== null || simulacao)) telaAcesa(); });
 
 function mostraInterface() {
-  $('abertura').hidden = true; $('faixas').hidden = false; $('painel').hidden = false;
+  $('abertura').hidden = true; $('painel').hidden = false;
 }
 function ligaGps() {
   if (simulacao) paraSimulacao();
