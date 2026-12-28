@@ -1,0 +1,10 @@
+{
+  "name": "MapBiomas na estrada",
+  "short_name": "MapBiomas",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b1f24",
+  "theme_color": "#1b1f24",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

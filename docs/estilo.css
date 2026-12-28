@@ -1,0 +1,74 @@
+:root { --fundo: #1b1f24; --texto: #fff; --suave: #b8c0c8; --azul: #33a1fd; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e4dc;
+  font: 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#mapa { position: fixed; inset: 0; }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+
+/* Faixas laterais, no alto, como o cartão de manobra do Waze */
+#faixas { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 8px) 8px 0; pointer-events: none; z-index: 3; }
+.faixa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  background: var(--fundo); color: var(--texto); border-radius: 14px; box-shadow: 0 4px 14px #0005; pointer-events: auto; }
+.faixa.dir { justify-content: flex-end; text-align: right; }
+.faixa div { min-width: 0; }
+.faixa b { display: block; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
+.faixa small { display: block; color: var(--suave); font-size: 14px; margin-top: 2px; }
+.faixa .seta { font-size: 16px; color: var(--suave); }
+.faixa .cor { flex: none; width: 18px; height: 18px; border-radius: 5px; border: 2px solid #fff6; background: #555; }
+#aviso-area { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 92px);
+  background: #b3261e; color: #fff; padding: 8px 14px; border-radius: 20px; z-index: 3; font-size: 15px; white-space: nowrap; }
+
+/* Painel de baixo */
+#painel { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 10px;
+  padding: 0 10px calc(env(safe-area-inset-bottom) + 12px); pointer-events: none; z-index: 3; }
+#painel > * { pointer-events: auto; }
+#velocidade { width: 74px; height: 74px; border-radius: 50%; background: #fff; color: #111; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 3px 12px #0004; border: 3px solid #1b1f24; }
+#velocidade b { font-size: 28px; line-height: 1; }
+#velocidade small { font-size: 12px; color: #555; }
+#situacao { flex: 1; min-width: 0; background: #fffe; border-radius: 14px; padding: 8px 12px; box-shadow: 0 3px 12px #0003; }
+#aqui { display: block; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gps { color: #555; font-size: 13px; }
+.botoes { display: flex; flex-direction: column; gap: 10px; }
+.botoes button { width: 56px; height: 56px; border-radius: 50%; border: 0; background: #fff; color: #111;
+  font-size: 18px; font-weight: 700; box-shadow: 0 3px 12px #0004; }
+#recentra { background: var(--azul); color: #fff; font-size: 28px; }
+
+/* Folha de opções */
+#folha { position: fixed; left: 0; right: 0; bottom: 0; max-height: 78%; overflow: auto; z-index: 5;
+  background: #fff; border-radius: 18px 18px 0 0; padding: 8px 18px calc(env(safe-area-inset-bottom) + 18px); box-shadow: 0 -6px 24px #0004; }
+.alca { width: 44px; height: 5px; background: #ccc; border-radius: 3px; margin: 4px auto 10px; }
+#folha h2 { margin: 0 0 10px; font-size: 20px; }
+#folha h3 { margin: 18px 0 6px; font-size: 16px; }
+.linha { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.linha input[type=range] { flex: 1; }
+#legenda { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 14px; }
+#legenda li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; break-inside: avoid; }
+#legenda i { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1px solid #0002; }
+.fonte { color: #666; font-size: 12.5px; }
+#offline { font-size: 14px; color: #333; background: #f1f3f4; padding: 8px 10px; border-radius: 10px; }
+.largo { display: block; width: 100%; margin: 10px 0 0; padding: 14px; border: 0; border-radius: 12px;
+  background: var(--azul); color: #fff; font-size: 17px; font-weight: 600; }
+.largo.secundario { background: #eef1f4; color: #1b1f24; }
+
+/* Abertura */
+#abertura { position: fixed; inset: 0; z-index: 10; background: #1b1f24ee; color: #fff; display: flex;
+  align-items: center; justify-content: center; padding: 24px; }
+#abertura > div { max-width: 420px; }
+#abertura h1 { font-size: 26px; margin: 0 0 12px; }
+#abertura p { font-size: 17px; color: #dde3e8; }
+#abertura .alerta { background: #f2b70522; border-left: 4px solid #f2b705; padding: 10px 12px; color: #fff; border-radius: 6px; }
+
+/* Seta do carro */
+.carro { width: 46px; height: 46px; }
+.carro svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #0006); transition: opacity .3s; }
+.carro.sem-sinal svg { opacity: .45; }
+
+/* Balão ao tocar no mapa */
+.maplibregl-popup-content { font-size: 15px; padding: 10px 12px; border-radius: 10px; }
+.balao b { display: block; }
+.balao span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-top-left { top: calc(env(safe-area-inset-top) + 84px); }

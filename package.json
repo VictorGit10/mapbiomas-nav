@@ -1,0 +1,7 @@
+{
+  "name": "mapbiomas-nav",
+  "private": true,
+  "type": "module",
+  "scripts": { "vendor": "node ferramentas/monta_vendor.mjs" },
+  "devDependencies": { "maplibre-gl": "6.23.1", "pmtiles": "4.5.0", "@protomaps/basemaps": "5.7.2" }
+}

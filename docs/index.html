@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1f24">
+<title>MapBiomas na estrada</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl.css?v=1">
+<link rel="stylesheet" href="estilo.css?v=1">
+</head>
+<body>
+<div id="mapa"></div>
+
+<!-- Faixas laterais: o que o MapBiomas diz de cada lado da estrada -->
+<header id="faixas" hidden>
+  <div class="faixa" id="esq"><span class="seta">◀</span><span class="cor"></span><div><b>—</b><small></small></div></div>
+  <div class="faixa dir" id="dir"><div><b>—</b><small></small></div><span class="cor"></span><span class="seta">▶</span></div>
+</header>
+<div id="aviso-area" hidden>Fora da área do mapa (Goiânia a Inhumas)</div>
+
+<footer id="painel" hidden>
+  <div id="velocidade"><b>0</b><small>km/h</small></div>
+  <div id="situacao"><span id="aqui"></span><small id="gps">Procurando GPS…</small></div>
+  <div class="botoes">
+    <button id="recentra" hidden aria-label="Voltar a seguir o carro">◎</button>
+    <button id="troca-mapa" aria-label="Trocar o mapa do MapBiomas">30 m</button>
+    <button id="menu" aria-label="Mais opções">⋯</button>
+  </div>
+</footer>
+
+<section id="folha" hidden>
+  <div class="alca"></div>
+  <h2>MapBiomas 2025</h2>
+  <label class="linha">Transparência <input id="opacidade" type="range" min="0" max="100" value="75"></label>
+  <label class="linha"><input id="mostra-mb" type="checkbox" checked> Mostrar a camada do MapBiomas</label>
+  <p id="offline">Preparando para usar sem sinal…</p>
+  <button id="simula" class="largo">Simular a viagem Goiânia → Inhumas</button>
+  <h3>Legenda (classes nesta área)</h3>
+  <ul id="legenda"></ul>
+  <p class="fonte">30 m: MapBiomas Coleção 11. 10 m: MapBiomas 10 m Coleção 4 (beta). Mapa anual de 2025, CC-BY 4.0. Estradas: © OpenStreetMap, Protomaps. A classe de um pixel pode estar errada, sobretudo na beira da estrada.</p>
+  <button id="fecha" class="largo">Fechar</button>
+</section>
+
+<section id="abertura">
+  <div>
+    <h1>MapBiomas na estrada</h1>
+    <p>Mostra onde você está e o que o MapBiomas 2025 diz de cada lado da estrada, de Goiânia a Inhumas.</p>
+    <p class="alerta">Para quem vai de passageiro. Quem dirige não deve olhar a tela.</p>
+    <p>A página pede a sua localização e mantém a tela acesa. A posição fica só neste celular.</p>
+    <button id="comeca" class="largo">Começar</button>
+    <button id="so-simula" class="largo secundario">Só ver uma simulação</button>
+  </div>
+</section>
+
+<script src="vendor/pmtiles.js?v=1"></script>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
