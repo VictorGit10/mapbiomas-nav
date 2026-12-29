@@ -7,8 +7,8 @@
 <title>MapBiomas em campo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="vendor/maplibre-gl.css?v=6">
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="vendor/maplibre-gl.css?v=7">
+<link rel="stylesheet" href="estilo.css?v=7">
 </head>
 <body>
 <div id="mapa"></div>
@@ -24,7 +24,7 @@
 
 <footer id="painel" hidden>
   <div id="velocidade"><b>0</b><small>km/h</small></div>
-  <div id="situacao"><i id="aqui-cor"></i><div><span id="aqui">Procurando posição…</span><small id="gps" hidden></small></div></div>
+  <div id="situacao"><i id="aqui-cor"></i><div><span id="aqui">Procurando posição…</span><small id="via" hidden></small><small id="gps" hidden></small></div></div>
   <div class="botoes">
     <button id="troca-mapa" aria-label="Trocar o mapa do MapBiomas">30 m</button>
     <button id="menu" aria-label="Opções"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -36,6 +36,7 @@
   <p>No iPhone: Ajustes, Privacidade, Serviços de Localização, Safari: "Ao Usar o App".</p>
   <button id="tenta-gps" class="largo">Tentar de novo</button>
 </section>
+<button id="norte" aria-label="Deixar o norte para cima"><svg viewBox="0 0 24 24"><path class="n" d="M12 3l4 9h-8z"/><path d="M12 21l-4-9h8z"/></svg></button>
 <button id="recentra" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg>Recentralizar</button>
 
 <div id="fundo" hidden></div>
@@ -44,6 +45,8 @@
   <h2>MapBiomas 2025</h2>
   <label class="linha">Opacidade <input id="opacidade" type="range" min="0" max="100" value="70"></label>
   <label class="linha"><input id="mostra-mb" type="checkbox" checked> Mostrar o MapBiomas</label>
+  <div class="linha" id="tema" role="group" aria-label="Cores do mapa">Cores
+    <span class="segmentos"><button data-tema="auto">Automático</button><button data-tema="claro">Dia</button><button data-tema="escuro">Noite</button></span></div>
   <p id="offline">Preparando para usar sem sinal…</p>
   <section id="registro-sec" hidden>
     <p id="registro-situacao">Gravando sensores…</p>
@@ -75,7 +78,7 @@
 </section>
 
 <script>setTimeout(() => { if (!document.body.dataset.pronto) { document.getElementById('abertura-erro').hidden = false; document.getElementById('comeca').textContent = 'Ainda carregando…'; } }, 25000);</script>
-<script src="vendor/pmtiles.js?v=6"></script>
-<script type="module" src="app.js?v=6"></script>
+<script src="vendor/pmtiles.js?v=7"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

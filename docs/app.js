@@ -1,9 +1,9 @@
 // MapBiomas em campo: onde você está e para onde olha, com o mapa de uso da terra por baixo.
 // A posição é lida no aparelho e não sai dele.
 import * as maplibregl from './vendor/maplibre-gl.mjs';
-import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=6';
-import { Bussola } from './bussola.js?v=6';
-import { declinacao } from './declinacao.js?v=6';
+import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=7';
+import { Bussola } from './bussola.js?v=7';
+import { declinacao } from './declinacao.js?v=7';
 const { PMTiles, Protocol } = window.pmtiles;
 
 const $ = id => document.getElementById(id);
@@ -86,36 +86,67 @@ async function classeEm(lon, lat, mapa = prefs.mapa) {
 }
 
 // ---------- mapa ----------
-const estilo = await (await fetch('dados/estilo-base.json')).json();
-estilo.glyphs = BASE + 'fontes/{fontstack}/{range}.pbf';
-estilo.sprite = BASE + 'icones/light';
-estilo.sources.protomaps.url = 'pmtiles://' + URLS.base;
-for (const m of [30, 10]) {
-  estilo.sources['mb' + m] = { type: 'raster', url: 'pmtiles://' + URLS[m], tileSize: 256,
-    attribution: m === 30 ? 'MapBiomas Coleção 11 (2025)' : 'MapBiomas 10 m Coleção 4 (2025)' };
-}
-// O MapBiomas fica acima do fundo e abaixo da água, das ruas e dos nomes.
-const antes = estilo.layers.findIndex(l => l.id === 'roads_runway');
-estilo.layers.splice(antes, 0, ...[30, 10].map(m => ({
-  id: 'mb' + m, type: 'raster', source: 'mb' + m,
-  layout: { visibility: prefs.mostra && prefs.mapa === m ? 'visible' : 'none' },
-  paint: { 'raster-opacity': prefs.opacidade / 100, 'raster-resampling': 'linear', 'raster-fade-duration': 0,
-    'raster-saturation': -0.1, 'raster-contrast': -0.05, 'raster-brightness-min': 0.08 },
-})));
+// Dois estilos de fundo (claro e escuro, para a noite), com o MapBiomas e o contorno da água por cima.
+const bases = { claro: await (await fetch('dados/estilo-base.json')).json(), escuro: null };
+async function base(tema) { return bases[tema] ??= await (await fetch('dados/estilo-escuro.json')).json(); }
 // Com o MapBiomas na tela, as áreas coloridas do OpenStreetMap (parques, verde urbano, água, prédios)
 // confundem: aparecem pela transparência ou cobrem o MapBiomas com cores que não são da legenda.
 // Então saem, e a água fica só como contorno. Ruas, nomes e linhas de rio ficam.
-const SO_SEM_MB = estilo.layers.filter(l => l.type === 'fill' && l.id !== 'earth' && l.id !== 'background').map(l => l.id);
-const iAgua = estilo.layers.findIndex(l => l.id === 'water');
-estilo.layers.splice(iAgua + 1, 0, { id: 'water_contorno', type: 'line', source: 'protomaps', 'source-layer': 'water',
-  filter: ['==', ['geometry-type'], 'Polygon'],
-  paint: { 'line-color': '#1f5fb8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 1.6], 'line-opacity': 0.9 } });
+const SO_SEM_MB = bases.claro.layers.filter(l => l.type === 'fill' && l.id !== 'earth' && l.id !== 'background').map(l => l.id);
+function montaEstilo(origem, noite) {
+  const estilo = structuredClone(origem);
+  estilo.glyphs = BASE + 'fontes/{fontstack}/{range}.pbf';
+  estilo.sprite = BASE + estilo.sprite;
+  estilo.sources.protomaps.url = 'pmtiles://' + URLS.base;
+  for (const m of [30, 10]) {
+    estilo.sources['mb' + m] = { type: 'raster', url: 'pmtiles://' + URLS[m], tileSize: 256,
+      attribution: m === 30 ? 'MapBiomas Coleção 11 (2025)' : 'MapBiomas 10 m Coleção 4 (2025)' };
+  }
+  // O MapBiomas fica acima do fundo e abaixo da água, das ruas e dos nomes. À noite, mais escuro.
+  const antes = estilo.layers.findIndex(l => l.id === 'roads_runway');
+  estilo.layers.splice(antes, 0, ...[30, 10].map(m => ({
+    id: 'mb' + m, type: 'raster', source: 'mb' + m,
+    layout: { visibility: prefs.mostra && prefs.mapa === m ? 'visible' : 'none' },
+    paint: { 'raster-opacity': prefs.opacidade / 100, 'raster-resampling': 'linear', 'raster-fade-duration': 0,
+      'raster-saturation': noite ? -0.2 : -0.1, 'raster-contrast': -0.05, 'raster-brightness-min': noite ? 0 : 0.08,
+      'raster-brightness-max': noite ? 0.72 : 1 },
+  })));
+  const iAgua = estilo.layers.findIndex(l => l.id === 'water');
+  estilo.layers.splice(iAgua + 1, 0, { id: 'water_contorno', type: 'line', source: 'protomaps', 'source-layer': 'water',
+    filter: ['==', ['geometry-type'], 'Polygon'], layout: { visibility: prefs.mostra ? 'visible' : 'none' },
+    paint: { 'line-color': noite ? '#6f9fe0' : '#1f5fb8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 1.6], 'line-opacity': 0.9 } });
+  for (const l of estilo.layers) if (SO_SEM_MB.includes(l.id) && prefs.mostra) (l.layout ??= {}).visibility = 'none';
+  return estilo;
+}
 function aplicaFundo(comMB) {
-  for (const id of SO_SEM_MB) mapa.setLayoutProperty(id, 'visibility', comMB ? 'none' : 'visible');
+  for (const id of SO_SEM_MB) if (mapa.getLayer(id)) mapa.setLayoutProperty(id, 'visibility', comMB ? 'none' : 'visible');
   mapa.setLayoutProperty('water_contorno', 'visibility', comMB ? 'visible' : 'none');
 }
-for (const l of estilo.layers) if (SO_SEM_MB.includes(l.id) && prefs.mostra) (l.layout ??= {}).visibility = 'none';
-if (!prefs.mostra) estilo.layers.find(l => l.id === 'water_contorno').layout = { visibility: 'none' };
+
+// ---------- tema: claro de dia, escuro à noite (pelo sol no lugar), ou o que a pessoa escolher ----------
+prefs.tema ??= 'auto';
+function alturaSol([lon, lat], t = new Date()) {     // graus acima do horizonte (fórmula da NOAA, simplificada)
+  const d = t / 86400000 - 10957.5, g = rad((357.529 + 0.98560028 * d) % 360);
+  const q = (280.459 + 0.98564736 * d) % 360, L = rad(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
+  const e = rad(23.439 - 0.00000036 * d), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24, H = rad(gmst * 15 + lon) - ra;
+  return grau(Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(H)));
+}
+let posTema = null;                                   // última posição, para o sol (atualizada em recebe)
+const temaDesejado = () => prefs.tema !== 'auto' ? prefs.tema : alturaSol(posTema || AREA.centro) < -4 ? 'escuro' : 'claro';
+let temaAtual = temaDesejado();
+document.body.classList.toggle('noite', temaAtual === 'escuro');
+const estilo = montaEstilo(await base(temaAtual), temaAtual === 'escuro');
+async function aplicaTema() {
+  const t = temaDesejado();
+  if (t === temaAtual) return;
+  temaAtual = t;
+  mapa.setStyle(montaEstilo(await base(t), t === 'escuro'), { diff: false });
+  document.body.classList.toggle('noite', t === 'escuro');
+  document.querySelector('meta[name=theme-color]').content = t === 'escuro' ? '#111418' : '#1b1f24';
+}
+setInterval(() => aplicaTema().catch(console.error), 60000);
 
 const ultimaPos = JSON.parse(localStorage.getItem('ultimaPos') || 'null');
 const mapa = new maplibregl.Map({
@@ -172,6 +203,7 @@ function recebe(lon, lat, v, rumo, precisao, vVisivel) {
   const [mx, my] = paraXY(lon, lat);
   const primeira = !seta.pos;
   const usada = seta.leitura(mx, my, v, rumo, precisao, agora / 1000, fatorSim);
+  if (!posTema) { posTema = [lon, lat]; aplicaTema().catch(console.error); } else posTema = [lon, lat];
   ultimaLeitura = agora;
   if (usada !== null) vMostrada = vVisivel ?? usada;
   atualizaAviso();
@@ -233,12 +265,13 @@ function quadro(t) {
   // Volta a seguir sozinho depois de 15 s sem tocar, andando.
   if (!seguindo && !interagindo && seta.fix.v > 2 && t - ultimoToque > 15000) recentra();
   if (!seguindo || interagindo) return;
-  const alvoCam = { center: ll, bearing: rumoMostrado, zoom: zoomAuto + zoomManual, pitch: pitchAuto };
+  // Norte para cima: mapa plano, sem girar (bom para olhar piquetes e talhões); senão, estilo Waze.
+  const alvoCam = { center: ll, bearing: prefs.norte ? 0 : rumoMostrado, zoom: zoomAuto + zoomManual, pitch: prefs.norte ? 0 : pitchAuto };
   if (transicao) {
     const k = limita((t - transicao.t0) / 700, 0, 1), e = 1 - (1 - k) ** 3;
     const de = transicao.de;
     alvoCam.center = [de.center[0] + (ll[0] - de.center[0]) * e, de.center[1] + (ll[1] - de.center[1]) * e];
-    alvoCam.bearing = de.bearing + difAng(de.bearing, rumoMostrado) * e;
+    alvoCam.bearing = de.bearing + difAng(de.bearing, alvoCam.bearing) * e;
     alvoCam.zoom = de.zoom + (alvoCam.zoom - de.zoom) * e;
     alvoCam.pitch = de.pitch + (alvoCam.pitch - de.pitch) * e;
     if (k >= 1) transicao = null;
@@ -410,7 +443,7 @@ for (const id of ['simula', 'so-simula']) { $(id).hidden = !AREA.demo; if (AREA.
 let registro = null;
 async function iniciaRegistroSePedido() {
   if (!/registro/.test(location.hash) || registro) return;
-  registro = await import('./registro.js?v=6');
+  registro = await import('./registro.js?v=7');
   await registro.iniciaRegistro();
   $('registro-sec').hidden = false;
   setInterval(() => { $('registro-situacao').textContent = registro.situacaoRegistro(); }, 2000);
@@ -466,6 +499,52 @@ async function preparaOffline() {
   }
   avisaBaixa('Pronto: o mapa funciona sem sinal.', 6000);
   $('offline').textContent = `Pronto para usar sem sinal na região de ${AREA.nome}.`;
+}
+
+// ---------- botão do norte: alterna entre seguir o rumo (inclinado) e norte para cima (plano) ----------
+const elNorte = $('norte');
+function mostraNorte() {
+  elNorte.classList.toggle('ativo', !!prefs.norte);
+  elNorte.setAttribute('aria-label', prefs.norte ? 'Voltar a girar o mapa com o rumo' : 'Deixar o norte para cima');
+}
+mapa.on('rotate', () => { elNorte.querySelector('svg').style.transform = `rotate(${-mapa.getBearing()}deg)`; });
+elNorte.onclick = () => { prefs.norte = !prefs.norte; salvaPrefs(); mostraNorte(); comecaTransicao(); };
+mostraNorte();
+
+// ---------- nome da via em que o carro está (como no Waze, embaixo) ----------
+const VIAS = ['roads_highway', 'roads_major', 'roads_link', 'roads_minor', 'roads_minor_service', 'roads_other',
+  'roads_bridges_highway', 'roads_bridges_major', 'roads_bridges_minor', 'roads_tunnels_major', 'roads_tunnels_minor'];
+function distSeg(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, k = limita(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy);
+}
+function atualizaVia() {
+  if (!seta.pos || document.hidden) return;
+  const p = mapa.project(paraLL(seta.pos[0], seta.pos[1])), r = 18;
+  let melhor = null, dMin = r;
+  const camadas = VIAS.filter(id => mapa.getLayer(id));
+  for (const f of mapa.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: camadas })) {
+    const nome = f.properties['name:pt'] || f.properties.name;
+    if (!nome) continue;
+    const linhas = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [];
+    for (const l of linhas) for (let i = 1; i < l.length; i++) {
+      const d = distSeg(p, mapa.project(l[i - 1]), mapa.project(l[i]));
+      if (d < dMin) { dMin = d; melhor = nome; }
+    }
+  }
+  const el = $('via');
+  if (melhor) { el.textContent = melhor; el.hidden = false; } else if (!el.hidden && !melhor) el.hidden = true;
+}
+setInterval(atualizaVia, 1500);
+
+// ---------- tema no menu ----------
+for (const b of document.querySelectorAll('#tema button')) {
+  b.setAttribute('aria-pressed', b.dataset.tema === prefs.tema);
+  b.onclick = () => {
+    prefs.tema = b.dataset.tema; salvaPrefs();
+    for (const o of document.querySelectorAll('#tema button')) o.setAttribute('aria-pressed', o === b);
+    aplicaTema().catch(console.error);
+  };
 }
 
 // Tudo carregado: libera o botão (até aqui ele mostra "Carregando…").

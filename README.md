@@ -19,6 +19,9 @@ Sem `?regiao=`, a página abre a última região usada. Se a pessoa chegar a out
   - Celular em pé: vale a câmera de trás. Deitado: vale o alto da tela.
   - Norte verdadeiro pelo WMM2025 (`docs/declinacao.js`, o mesmo do GeoGo).
 - **A seta anda suave entre as leituras do GPS** (`docs/fisica.js`): prevê em arco pela velocidade, pela taxa de giro e pela aceleração. Se o GPS não mandar velocidade nem rumo, eles saem de uma reta ajustada aos últimos 10 s, que só conta como movimento se passar do ruído. `node testes/fisica.test.mjs` compara com a física da primeira versão e testa a pé.
+- **Botão do norte** (no alto, à direita): alterna entre o mapa que gira com o rumo, inclinado, e o mapa plano com o norte para cima, melhor para olhar piquetes e talhões. A ponta vermelha sempre aponta o norte.
+- **Nome da via** em que a seta está, embaixo, como no Waze (a via com nome mais perto, até uns 18 px).
+- **Noite:** no menu, "Cores": Automático (escuro quando o sol está mais de 4° abaixo do horizonte no lugar), Dia ou Noite. O estilo escuro é o `dados/estilo-escuro.json`, com o MapBiomas mais escuro e os painéis escuros.
 - **Funciona sem sinal depois da primeira visita:** a página e os mapas da região (de 20 a 25 MB) ficam guardados no celular. O progresso aparece no alto da tela até "Pronto: o mapa funciona sem sinal". Com sinal fraco, o service worker espera a rede no máximo 4 s e usa o guardado.
 - **Sem permissão de localização**, aparece o passo a passo para liberar, com "Tentar de novo".
 - **A posição é lida no aparelho** e não vai para lugar nenhum.
@@ -49,7 +52,7 @@ Os blocos do MapBiomas são PNG com a cor de exibição de cada classe (`corMapa
 
 ## Refazer
 ```
-npm install && npm run vendor                                   # bibliotecas, fontes, ícones e estilo
+npm install && npm run vendor                                   # bibliotecas, fontes, ícones e os estilos claro e escuro
 python -I ferramentas/baixa_mapbiomas.py caldas-novas           # precisa de Earth Engine e GEE_PROJECT
 python -I ferramentas/gera_blocos.py caldas-novas               # PMTiles do MapBiomas
 python -I ferramentas/recorta_base.py caldas-novas 20261227 15  # ruas (data do arquivo do Protomaps, zoom máximo)

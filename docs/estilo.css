@@ -113,3 +113,27 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #ajuda-gps p { margin: 8px 0; color: #374151; }
 #cartao-lista li.atual span { font-weight: 600; }
 #comeca:disabled { opacity: .7; }
+
+/* Botão do norte (alto, à direita): a seta vermelha aponta o norte; azul quando o norte está fixo */
+#norte { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; z-index: 3; width: 44px; height: 44px;
+  border-radius: 50%; border: 0; background: #fff; box-shadow: var(--sombra); display: grid; place-items: center; }
+#norte svg { width: 24px; height: 24px; stroke: none; fill: #9aa0a6; transition: none; }
+#norte svg .n { fill: #d93025; }
+#norte.ativo { background: var(--azul); }
+#norte.ativo svg { fill: #cfe0fb; } #norte.ativo svg .n { fill: #fff; }
+#via { display: block; color: #374151; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tema { flex-wrap: wrap; gap: 8px; }
+.segmentos { display: inline-flex; margin-left: auto; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px #0002; }
+.segmentos button { border: 0; background: none; padding: 8px 12px; font-size: 15px; }
+.segmentos button[aria-pressed="true"] { background: var(--azul); color: #fff; font-weight: 600; }
+
+/* Noite: painéis escuros, para não ofuscar no carro */
+.noite { --texto: #e8eaed; --suave: #aeb4bb; --sombra: 0 1px 2px #0008, 0 4px 14px #0006; background: #111418; }
+.noite #velocidade, .noite #situacao, .noite .botoes button, .noite #recentra, .noite #cartao, .noite #folha,
+.noite #ajuda-gps, .noite #norte:not(.ativo) { background: #23272d; color: var(--texto); }
+.noite #recentra { color: #8ab4f8; } .noite #recentra svg { fill: #8ab4f8; }
+.noite #gps, .noite #via, .noite .cartao-topo small, .noite #ajuda-gps p { color: #c3c8ce; }
+.noite #nevoa { background: linear-gradient(to bottom, #1b2431 0%, #1b2431cc 35%, #1b243100 100%); }
+.noite .pino { background: #e8eaed; border-color: #23272d; }
+.noite .maplibregl-ctrl-attrib { background: #23272dcc; color: #aeb4bb; }
+.noite .maplibregl-ctrl-attrib a { color: #c3c8ce; }
