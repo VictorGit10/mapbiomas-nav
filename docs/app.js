@@ -1,9 +1,9 @@
 // MapBiomas em campo: onde você está e para onde olha, com o mapa de uso da terra por baixo.
 // A posição é lida no aparelho e não sai dele.
 import * as maplibregl from './vendor/maplibre-gl.mjs';
-import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=7';
-import { Bussola } from './bussola.js?v=7';
-import { declinacao } from './declinacao.js?v=7';
+import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=8';
+import { Bussola } from './bussola.js?v=8';
+import { declinacao } from './declinacao.js?v=8';
 const { PMTiles, Protocol } = window.pmtiles;
 
 const $ = id => document.getElementById(id);
@@ -55,6 +55,9 @@ for (const [k, u] of Object.entries(URLS)) { arquivos[k] = new PMTiles(u); proto
 const legenda = await (await fetch('dados/legenda.json')).json();
 for (const c of legenda) c.corMapa ??= c.cor;
 const porCor = new Map(legenda.map(c => [parseInt(c.corMapa.slice(1), 16), c]));
+const porCodigo = new Map(legenda.map(c => [c.codigo, c]));
+// Parte de cada classe na região, nos dois mapas (ferramentas/classes_regiao.py).
+const classesRegiao = await fetch(PASTA + 'classes.json').then(r => r.ok ? r.json() : null).catch(() => null);
 const blocos = new Map();          // poucos blocos decodificados: "30/x/y" -> Uint8ClampedArray
 async function bloco(mapa, x, y) {
   const chave = `${mapa}/${x}/${y}`;
@@ -154,9 +157,13 @@ const mapa = new maplibregl.Map({
   zoom: 13, pitch: 0, maxPitch: 65, minZoom: 9,
   maxBounds: [[AREA.oeste - 0.3, AREA.sul - 0.3], [AREA.leste + 0.3, AREA.norte + 0.3]],
   attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  locale: { 'Map.Title': 'Mapa', 'Marker.Title': 'Marcador' },
 });
-mapa.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
-mapa.once('load', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+// Créditos: botão próprio (o do MapLibre ficava por baixo da névoa); abre sozinho na primeira vez.
+$('creditos-botao').onclick = () => {
+  const aberto = $('creditos-texto').hidden; $('creditos-texto').hidden = !aberto;
+  $('creditos-botao').setAttribute('aria-expanded', aberto);
+};
 mapa.on('error', e => console.warn('mapa:', e.error?.message || e));
 window.mapa = mapa;                       // para inspecionar pelo console
 mapa.touchZoomRotate.disableRotation();   // seguindo o carro, girar com dois dedos atrapalha
@@ -329,52 +336,152 @@ async function atualizaAqui() {
   const c = await classeEm(ll[0], ll[1]);
   $('aqui').textContent = c ? c.nome : naArea(ll) ? 'Sem classe' : 'Fora da área';
   $('aqui-cor').style.background = c ? c.corMapa : 'transparent';
+  $('aqui-cor').style.visibility = c ? 'visible' : 'hidden';
 }
 setInterval(() => atualizaAqui().catch(console.error), 1000);
 
-// ---------- toque no mapa: cartão fixo com a classe nos dois mapas ----------
+// ---------- toque no mapa: cartão com a classe do mapa na tela, e o que o outro mapa diz ----------
 const pino = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'pino' }) });
-let fechaCartao = null;
-mapa.on('click', async e => {
-  const { lng, lat } = e.lngLat;
+const PONTOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+const km = d => d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+let toqueAtual = null;
+async function preencheCartao() {
+  if (!toqueAtual) return;
+  const [lng, lat] = toqueAtual;
   const [c30, c10] = await Promise.all([classeEm(lng, lat, 30), classeEm(lng, lat, 10)]);
-  // As duas classes, cada uma com a cor da legenda; a do mapa que está na tela vem em negrito.
-  const linha = (c, m) => `<li${prefs.mapa === m ? ' class="atual"' : ''}><i style="background:${c ? c.corMapa : '#ccc'}"></i><span>${c ? c.nome : 'Sem dado'}</span><small>${m} m</small></li>`;
-  const d = seta.pos ? distancia(paraLL(seta.pos[0], seta.pos[1]), [lng, lat]) : null;
-  $('cartao-lista').innerHTML = linha(c30, 30) + linha(c10, 10);
-  $('cartao-dist').textContent = d === null ? '' : d < 1000 ? `a ${Math.round(d / 10) * 10} m` : `a ${(d / 1000).toFixed(1).replace('.', ',')} km`;
+  const aqui = prefs.mapa === 30 ? c30 : c10, outro = prefs.mapa === 30 ? c10 : c30, mOutro = prefs.mapa === 30 ? 10 : 30;
+  $('cartao-cor').style.background = aqui ? aqui.corMapa : 'transparent';
+  $('cartao-grupo').textContent = aqui ? aqui.grupo : '';
+  $('cartao-nome').textContent = aqui ? aqui.nome : naArea([lng, lat]) ? 'Sem classe neste ponto' : 'Fora da área do mapa';
+  const partes = [`Mapa de ${prefs.mapa} m`];
+  if (seta.pos) {
+    const eu = paraLL(seta.pos[0], seta.pos[1]), d = distancia(eu, [lng, lat]);
+    partes.push(d < 15 ? 'aqui' : `${km(d)} a ${PONTOS[Math.round(rumoEntre(eu, [lng, lat]) / 45) % 8]}`);
+  }
+  $('cartao-sub').textContent = partes.join(' · ');
+  const el = $('cartao-outro');
+  el.hidden = !aqui && !outro;
+  el.classList.toggle('igual', !!aqui && aqui === outro);
+  el.innerHTML = aqui && aqui === outro ? `O mapa de ${mOutro} m concorda.`
+    : `<i class="amostra" style="background:${outro ? outro.corMapa : 'transparent'}"></i><span>No mapa de ${mOutro} m: <b>${outro ? outro.nome : 'sem classe'}</b></span>`;
+}
+mapa.on('click', async e => {
+  toqueAtual = [e.lngLat.lng, e.lngLat.lat];
+  await preencheCartao();
   $('cartao').hidden = false;
   pino.setLngLat(e.lngLat).addTo(mapa);
-  clearTimeout(fechaCartao);
-  fechaCartao = setTimeout(escondeCartao, 12000);
 });
-function escondeCartao() { $('cartao').hidden = true; pino.remove(); }
+function escondeCartao() { $('cartao').hidden = true; pino.remove(); toqueAtual = null; }
 $('cartao-fecha').onclick = escondeCartao;
+
+// Arrastar para baixo fecha a folha e o cartão; um toque curto não conta.
+function arrastaParaFechar(alvo, pega, fecha) {
+  let y0 = null, dy = 0;
+  pega.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    y0 = e.clientY; dy = 0; pega.setPointerCapture(e.pointerId); alvo.classList.add('arrastando');
+  });
+  pega.addEventListener('pointermove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.clientY - y0);
+    alvo.style.setProperty('--arrasto', dy + 'px');
+    if (alvo === $('cartao')) alvo.style.transform = `translateY(${dy}px)`;
+  });
+  const solta = () => {
+    if (y0 === null) return;
+    y0 = null; alvo.classList.remove('arrastando');
+    alvo.style.removeProperty('--arrasto'); alvo.style.transform = '';
+    if (dy > 70) fecha();
+  };
+  pega.addEventListener('pointerup', solta);
+  pega.addEventListener('pointercancel', solta);
+}
+arrastaParaFechar($('cartao'), $('cartao'), escondeCartao);
 
 // ---------- controles ----------
 function aplicaCamada() {
   for (const m of [30, 10]) mapa.setLayoutProperty('mb' + m, 'visibility', prefs.mostra && prefs.mapa === m ? 'visible' : 'none');
   aplicaFundo(prefs.mostra);
-  $('troca-mapa').textContent = prefs.mapa + ' m';
+  mostraControles();
   salvaPrefs(); ultimoAqui = null;
+  preencheCartao().catch(console.error);
+}
+function mostraControles() {
+  $('troca-mapa').querySelector('span').textContent = prefs.mapa + ' m';
+  for (const b of document.querySelectorAll('.escolha-mapa button')) b.setAttribute('aria-checked', +b.dataset.mapa === prefs.mapa);
+  $('opacidade').style.setProperty('--cheio', prefs.opacidade + '%');
+  $('opacidade-valor').textContent = prefs.opacidade + '%';
+  mostraLegenda();
+}
+// Legenda: as classes que existem na região, com a parte de cada uma no mapa que está na tela.
+function mostraLegenda() {
+  const lista = classesRegiao?.[prefs.mapa] ?? legenda.map(c => [c.codigo, null]);
+  const aqui = $('aqui').textContent;
+  $('legenda-mapa').textContent = `· mapa de ${prefs.mapa} m`;
+  $('legenda').innerHTML = lista.map(([cod, f]) => {
+    const c = porCodigo.get(cod);
+    if (!c) return '';
+    const pct = f === null ? '' : f >= 0.01 ? Math.round(f * 100) + '%' : '<1%';
+    const cls = [c.nome === aqui && 'atual', f !== null && f < 0.01 && 'rara'].filter(Boolean).join(' ');
+    return `<li${cls ? ` class="${cls}"` : ''}><i class="amostra" style="background:${c.corMapa}"></i><span>${c.nome}</span><small>${pct}</small>`
+      + (f === null ? '' : `<span class="parte"><i style="width:${Math.max(1.5, f / lista[0][1] * 100).toFixed(1)}%;background:${c.corMapa}"></i></span>`) + '</li>';
+  }).join('');
+  // As classes com menos de 1% ficam recolhidas, atrás de uma linha só.
+  const raras = lista.filter(([, f]) => f !== null && f < 0.01).length;
+  if (raras) $('legenda').insertAdjacentHTML('beforeend', `<li class="mais"><button class="item item-botao" aria-expanded="false">`
+    + `<span>Mais ${raras} classes com menos de 1%</span><svg class="chevron"><use href="#i-seta-dir"/></svg></button></li>`);
+  $('legenda').querySelector('.mais button')?.addEventListener('click', e => {
+    const aberto = $('legenda').classList.toggle('aberta'); e.currentTarget.setAttribute('aria-expanded', aberto);
+    e.currentTarget.querySelector('span').textContent = aberto ? 'Mostrar menos' : `Mais ${raras} classes com menos de 1%`;
+  });
+}
+// Miniaturas da escolha do mapa: os pixels de verdade em volta do centro da tela, sem suavizar.
+async function desenhaMiniaturas() {
+  const { lng, lat } = mapa.getCenter();
+  const n = 2 ** ZQ, fx = (lng + 180) / 360 * n;
+  const fy = (1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2 * n;
+  const x = Math.floor(fx), y = Math.floor(fy);
+  // Recorte de 48 px do bloco, centrado no ponto (dentro do bloco, para não juntar quatro).
+  const px = limita(Math.floor((fx - x) * 256) - 24, 0, 208), py = limita(Math.floor((fy - y) * 256) - 24, 0, 208);
+  for (const b of document.querySelectorAll('.escolha-mapa button')) {
+    const d = await bloco(+b.dataset.mapa, x, y).catch(() => null);
+    const tela = b.querySelector('canvas'), g = tela.getContext('2d');
+    g.clearRect(0, 0, 96, 96);
+    if (!d) continue;
+    const img = new ImageData(48, 48);
+    for (let j = 0; j < 48; j++) img.data.set(d.subarray(((py + j) * 256 + px) * 4, ((py + j) * 256 + px + 48) * 4), j * 48 * 4);
+    const aux = new OffscreenCanvas(48, 48); aux.getContext('2d').putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(aux, 0, 0, 96, 96);
+  }
 }
 $('troca-mapa').onclick = () => { prefs.mapa = prefs.mapa === 30 ? 10 : 30; aplicaCamada(); };
+for (const b of document.querySelectorAll('.escolha-mapa button')) b.onclick = () => { prefs.mapa = +b.dataset.mapa; aplicaCamada(); };
 $('opacidade').value = prefs.opacidade;
 $('opacidade').oninput = e => {
   prefs.opacidade = +e.target.value;
   for (const m of [30, 10]) mapa.setPaintProperty('mb' + m, 'raster-opacity', prefs.opacidade / 100);
-  salvaPrefs();
+  mostraControles(); salvaPrefs();
 };
 $('mostra-mb').checked = prefs.mostra;
 $('mostra-mb').onchange = e => { prefs.mostra = e.target.checked; aplicaCamada(); };
-const abreFolha = () => { $('folha').hidden = false; $('fundo').hidden = false; requestAnimationFrame(() => document.body.classList.add('folha-aberta')); };
-const fechaFolha = () => { document.body.classList.remove('folha-aberta'); setTimeout(() => { $('folha').hidden = true; $('fundo').hidden = true; }, 200); };
+let focoAntes = null;
+const abreFolha = () => {
+  focoAntes = document.activeElement;
+  mostraLegenda(); desenhaMiniaturas().catch(console.error);
+  $('folha').hidden = false; $('fundo').hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { document.body.classList.add('folha-aberta'); $('fecha').focus({ preventScroll: true }); }));
+};
+const fechaFolha = () => {
+  document.body.classList.remove('folha-aberta');
+  setTimeout(() => { $('folha').hidden = true; $('fundo').hidden = true; }, 320);
+  focoAntes?.focus?.({ preventScroll: true });
+};
 $('menu').onclick = abreFolha;
 $('fecha').onclick = fechaFolha;
 $('fundo').onclick = fechaFolha;
-$('legenda').innerHTML = legenda.filter(c => [3, 4, 9, 11, 12, 15, 19, 20, 21, 24, 25, 30, 31, 33, 36, 39, 41, 46, 47].includes(c.codigo))
-  .map(c => `<li><i style="background:${c.corMapa}"></i>${c.nome}</li>`).join('');
-$('troca-mapa').textContent = prefs.mapa + ' m';
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('folha').hidden) fechaFolha(); else if (!$('cartao').hidden) escondeCartao(); });
+arrastaParaFechar($('folha'), document.querySelector('.folha-cab'), fechaFolha);
+mostraControles();
 
 // ---------- GPS, tela acesa e simulação ----------
 let vigiaGps = null;
@@ -385,6 +492,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 function mostraInterface() {
   $('abertura').hidden = true; $('painel').hidden = false;
+  if (!localStorage.getItem('viuCreditos')) { $('creditos-botao').click(); setTimeout(() => { if (!$('creditos-texto').hidden) $('creditos-botao').click(); }, 6000); localStorage.setItem('viuCreditos', '1'); }
   requestAnimationFrame(ajustaMargens);
 }
 function ligaGps() {
@@ -437,13 +545,14 @@ async function simula(rapidez = 1, inicioKm = 0) {
   atualizaAviso();
 }
 function paraSimulacao() { clearInterval(simulacao); simulacao = null; fatorSim = 1; $('gps').hidden = false; $('gps').textContent = 'Simulação terminada'; }
-for (const id of ['simula', 'so-simula']) { $(id).hidden = !AREA.demo; if (AREA.demo) $(id).textContent = id === 'simula' ? AREA.demo : 'Ver uma simulação'; }
+for (const id of ['simula', 'so-simula']) $(id).hidden = !AREA.demo;
+if (AREA.demo) $('simula-txt').textContent = AREA.demo;
 
 // ---------- #registro: grava os sensores para medir a deriva do giroscópio ----------
 let registro = null;
 async function iniciaRegistroSePedido() {
   if (!/registro/.test(location.hash) || registro) return;
-  registro = await import('./registro.js?v=7');
+  registro = await import('./registro.js?v=8');
   await registro.iniciaRegistro();
   $('registro-sec').hidden = false;
   setInterval(() => { $('registro-situacao').textContent = registro.situacaoRegistro(); }, 2000);
@@ -457,9 +566,16 @@ if (pedidoSim) { mostraInterface(); simula(+(pedidoSim[1] || 1), +(pedidoSim[2] 
 // ---------- uso sem sinal (depois que o mapa abriu, para não disputar a rede) ----------
 if ('serviceWorker' in navigator) {
   mapa.once('idle', () => navigator.serviceWorker.register('sw.js').then(() => preparaOffline())
-    .catch(e => { $('offline').textContent = 'Sem uso off-line: ' + e.message; }));
+    .catch(e => { estadoOffline('erro', 'Sem uso sem sinal neste navegador: ' + e.message); }));
 }
-const avisaBaixa = (txt, ms) => { const b = $('baixando'); b.textContent = txt; b.hidden = !txt; clearTimeout(b.fecha); if (ms) b.fecha = setTimeout(() => { b.hidden = true; }, ms); };
+// Aviso no alto com barra de progresso (fracao de 0 a 1, ou null para só o texto).
+const avisaBaixa = (txt, ms, fracao = null) => {
+  const b = $('baixando'); $('baixando-txt').textContent = txt; b.hidden = !txt;
+  b.querySelector('.barra').hidden = fracao === null;
+  if (fracao !== null) $('baixando-barra').style.width = (100 * fracao).toFixed(1) + '%';
+  clearTimeout(b.fecha); if (ms) b.fecha = setTimeout(() => { b.hidden = true; }, ms);
+};
+const estadoOffline = (estado, txt) => { $('offline-item').dataset.estado = estado; $('offline').textContent = txt; };
 async function preparaOffline() {
   navigator.storage?.persist?.().catch(() => {});      // pede ao navegador para não apagar os mapas
   const cache = await caches.open(CACHE_MAPAS);
@@ -469,14 +585,15 @@ async function preparaOffline() {
   for (const req of await cache.keys()) if (!pastas.some(p => req.url.startsWith(p))) await cache.delete(req);
   const faltam = [];
   for (const u of lista) if (!(await cache.match(u))) faltam.push(u);
-  if (!faltam.length) { $('offline').textContent = `Pronto para usar sem sinal na região de ${AREA.nome}.`; return; }
+  if (!faltam.length) { estadoOffline('pronto', `Mapa guardado: funciona sem sinal em ${AREA.nome}.`); return; }
   // Mostra o progresso na tela principal: quem fecha antes do fim fica sem mapa no pasto.
   const tamanhos = await Promise.all(faltam.map(u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => +r.headers.get('content-length') || 0).catch(() => 0)));
   const total = tamanhos.reduce((a, b) => a + b, 0) || 1;
   let baixados = 0;
   const mostra = () => {
-    const txt = `Guardando o mapa para usar sem sinal… ${Math.min(99, Math.round(100 * baixados / total))}%`;
-    avisaBaixa(txt); $('offline').textContent = txt + ' Deixe a página aberta.';
+    const f = Math.min(0.99, baixados / total), pct = Math.round(100 * f) + '%';
+    avisaBaixa(`Guardando o mapa para usar sem sinal · ${pct}`, 0, f);
+    estadoOffline('baixando', `Guardando o mapa… ${pct}. Deixe a página aberta.`);
   };
   try {
     for (const u of faltam) {
@@ -494,11 +611,11 @@ async function preparaOffline() {
     }
   } catch (e) {
     avisaBaixa('Não consegui guardar o mapa agora. Abra de novo com internet.', 10000);
-    $('offline').textContent = 'Não consegui guardar os mapas agora. Abra a página de novo com internet (de preferência Wi-Fi).';
+    estadoOffline('erro', 'Não consegui guardar o mapa agora. Abra a página de novo com internet (de preferência Wi-Fi).');
     return;
   }
   avisaBaixa('Pronto: o mapa funciona sem sinal.', 6000);
-  $('offline').textContent = `Pronto para usar sem sinal na região de ${AREA.nome}.`;
+  estadoOffline('pronto', `Mapa guardado: funciona sem sinal em ${AREA.nome}.`);
 }
 
 // ---------- botão do norte: alterna entre seguir o rumo (inclinado) e norte para cima (plano) ----------

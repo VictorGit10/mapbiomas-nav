@@ -1,10 +1,10 @@
 // Guarda a página e os mapas para uso sem sinal.
 // Os .pmtiles são lidos aos pedaços (cabeçalho Range): com o arquivo inteiro guardado, o pedaço sai daqui.
-const versao = 'nav-9';
+const versao = 'nav-10';
 const MAPAS = 'mapas-v2';          // o mesmo nome de CACHE_MAPAS no app.js
-const PAGINA = ['./', 'index.html', 'app.js?v=7', 'fisica.js?v=7', 'bussola.js?v=7', 'declinacao.js?v=7', 'registro.js?v=7', 'estilo.css?v=7', 'vendor/maplibre-gl.css?v=7', 'vendor/pmtiles.js?v=7',
+const PAGINA = ['./', 'index.html', 'app.js?v=8', 'fisica.js?v=8', 'bussola.js?v=8', 'declinacao.js?v=8', 'registro.js?v=8', 'estilo.css?v=8', 'vendor/maplibre-gl.css?v=8', 'vendor/pmtiles.js?v=8',
   'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', 'vendor/maplibre-gl-shared.mjs',
-  'dados/estilo-base.json', 'dados/estilo-escuro.json', 'dados/legenda.json', 'dados/regioes.json', 'dados/goiania-inhumas/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
+  'dados/estilo-base.json', 'dados/estilo-escuro.json', 'dados/legenda.json', 'dados/regioes.json', 'dados/goiania-inhumas/trajeto-demo.json', 'dados/goiania-inhumas/classes.json', 'dados/caldas-novas/classes.json', 'manifest.webmanifest', 'icone.svg',
   'icones/light.json', 'icones/light.png', 'icones/light@2x.json', 'icones/light@2x.png',
   'icones/dark.json', 'icones/dark.png', 'icones/dark@2x.json', 'icones/dark@2x.png',
   ...['Regular', 'Medium', 'Italic'].flatMap(f => ['0-255', '256-511', '8192-8447'].map(r => `fontes/Noto%20Sans%20${f}/${r}.pbf`))];
