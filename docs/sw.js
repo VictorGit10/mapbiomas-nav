@@ -1,8 +1,8 @@
 // Guarda a página e os mapas para uso sem sinal.
 // Os .pmtiles são lidos aos pedaços (cabeçalho Range): com o arquivo inteiro guardado, o pedaço sai daqui.
-const versao = 'nav-7';
+const versao = 'nav-8';
 const MAPAS = 'mapas-v2';          // o mesmo nome de CACHE_MAPAS no app.js
-const PAGINA = ['./', 'index.html', 'app.js?v=5', 'fisica.js?v=5', 'bussola.js?v=5', 'declinacao.js?v=5', 'registro.js?v=5', 'estilo.css?v=5', 'vendor/maplibre-gl.css?v=5', 'vendor/pmtiles.js?v=5',
+const PAGINA = ['./', 'index.html', 'app.js?v=6', 'fisica.js?v=6', 'bussola.js?v=6', 'declinacao.js?v=6', 'registro.js?v=6', 'estilo.css?v=6', 'vendor/maplibre-gl.css?v=6', 'vendor/pmtiles.js?v=6',
   'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', 'vendor/maplibre-gl-shared.mjs',
   'dados/estilo-base.json', 'dados/legenda.json', 'dados/regioes.json', 'dados/goiania-inhumas/trajeto-demo.json', 'manifest.webmanifest', 'icone.svg',
   'icones/light.json', 'icones/light.png', 'icones/light@2x.json', 'icones/light@2x.png',

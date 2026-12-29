@@ -1,9 +1,9 @@
 // MapBiomas em campo: onde você está e para onde olha, com o mapa de uso da terra por baixo.
 // A posição é lida no aparelho e não sai dele.
 import * as maplibregl from './vendor/maplibre-gl.mjs';
-import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=5';
-import { Bussola } from './bussola.js?v=5';
-import { declinacao } from './declinacao.js?v=5';
+import { Seta, rad, grau, difAng, limita, interp } from './fisica.js?v=6';
+import { Bussola } from './bussola.js?v=6';
+import { declinacao } from './declinacao.js?v=6';
 const { PMTiles, Protocol } = window.pmtiles;
 
 const $ = id => document.getElementById(id);
@@ -102,6 +102,20 @@ estilo.layers.splice(antes, 0, ...[30, 10].map(m => ({
   paint: { 'raster-opacity': prefs.opacidade / 100, 'raster-resampling': 'linear', 'raster-fade-duration': 0,
     'raster-saturation': -0.1, 'raster-contrast': -0.05, 'raster-brightness-min': 0.08 },
 })));
+// Com o MapBiomas na tela, as áreas coloridas do OpenStreetMap (parques, verde urbano, água, prédios)
+// confundem: aparecem pela transparência ou cobrem o MapBiomas com cores que não são da legenda.
+// Então saem, e a água fica só como contorno. Ruas, nomes e linhas de rio ficam.
+const SO_SEM_MB = estilo.layers.filter(l => l.type === 'fill' && l.id !== 'earth' && l.id !== 'background').map(l => l.id);
+const iAgua = estilo.layers.findIndex(l => l.id === 'water');
+estilo.layers.splice(iAgua + 1, 0, { id: 'water_contorno', type: 'line', source: 'protomaps', 'source-layer': 'water',
+  filter: ['==', ['geometry-type'], 'Polygon'],
+  paint: { 'line-color': '#1f5fb8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 1.6], 'line-opacity': 0.9 } });
+function aplicaFundo(comMB) {
+  for (const id of SO_SEM_MB) mapa.setLayoutProperty(id, 'visibility', comMB ? 'none' : 'visible');
+  mapa.setLayoutProperty('water_contorno', 'visibility', comMB ? 'visible' : 'none');
+}
+for (const l of estilo.layers) if (SO_SEM_MB.includes(l.id) && prefs.mostra) (l.layout ??= {}).visibility = 'none';
+if (!prefs.mostra) estilo.layers.find(l => l.id === 'water_contorno').layout = { visibility: 'none' };
 
 const ultimaPos = JSON.parse(localStorage.getItem('ultimaPos') || 'null');
 const mapa = new maplibregl.Map({
@@ -291,11 +305,10 @@ let fechaCartao = null;
 mapa.on('click', async e => {
   const { lng, lat } = e.lngLat;
   const [c30, c10] = await Promise.all([classeEm(lng, lat, 30), classeEm(lng, lat, 10)]);
-  // Uma resposta só: a do mapa que está na tela; o outro aparece embaixo se discordar.
-  const [principal, outro, nomeOutro] = prefs.mapa === 30 ? [c30, c10, '10 m'] : [c10, c30, '30 m'];
+  // As duas classes, cada uma com a cor da legenda; a do mapa que está na tela vem em negrito.
+  const linha = (c, m) => `<li${prefs.mapa === m ? ' class="atual"' : ''}><i style="background:${c ? c.corMapa : '#ccc'}"></i><span>${c ? c.nome : 'Sem dado'}</span><small>${m} m</small></li>`;
   const d = seta.pos ? distancia(paraLL(seta.pos[0], seta.pos[1]), [lng, lat]) : null;
-  $('cartao-lista').innerHTML = `<li><i style="background:${principal ? principal.corMapa : '#ccc'}"></i><span>${principal ? principal.nome : 'Sem dado aqui'}</span></li>`
-    + (outro && principal && outro.codigo !== principal.codigo ? `<li class="outro">No mapa de ${nomeOutro}: ${outro.nome}</li>` : '');
+  $('cartao-lista').innerHTML = linha(c30, 30) + linha(c10, 10);
   $('cartao-dist').textContent = d === null ? '' : d < 1000 ? `a ${Math.round(d / 10) * 10} m` : `a ${(d / 1000).toFixed(1).replace('.', ',')} km`;
   $('cartao').hidden = false;
   pino.setLngLat(e.lngLat).addTo(mapa);
@@ -308,6 +321,7 @@ $('cartao-fecha').onclick = escondeCartao;
 // ---------- controles ----------
 function aplicaCamada() {
   for (const m of [30, 10]) mapa.setLayoutProperty('mb' + m, 'visibility', prefs.mostra && prefs.mapa === m ? 'visible' : 'none');
+  aplicaFundo(prefs.mostra);
   $('troca-mapa').textContent = prefs.mapa + ' m';
   salvaPrefs(); ultimoAqui = null;
 }
@@ -396,7 +410,7 @@ for (const id of ['simula', 'so-simula']) { $(id).hidden = !AREA.demo; if (AREA.
 let registro = null;
 async function iniciaRegistroSePedido() {
   if (!/registro/.test(location.hash) || registro) return;
-  registro = await import('./registro.js?v=5');
+  registro = await import('./registro.js?v=6');
   await registro.iniciaRegistro();
   $('registro-sec').hidden = false;
   setInterval(() => { $('registro-situacao').textContent = registro.situacaoRegistro(); }, 2000);
