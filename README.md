@@ -10,7 +10,8 @@ Sem `?regiao=`, a página abre a última região usada. Se a pessoa chegar a out
 
 ## O que ela faz
 - **Mapa:** ruas e estradas do OpenStreetMap (pelo Protomaps), por baixo delas o MapBiomas 2025 de **30 m** (Coleção 11) ou de **10 m** (Coleção 4, beta). O botão "30 m / 10 m" troca.
-- **Tocar no mapa** mostra a classe daquele ponto no mapa que está na tela, com a distância. Se o outro mapa discordar, aparece embaixo.
+- **Tocar no mapa** mostra a classe daquele ponto nos dois mapas, cada uma com a cor da legenda, e a distância. A do mapa que está na tela fica em negrito.
+- **Com o MapBiomas na tela, o OpenStreetMap só dá ruas, nomes e linhas de rio;** a água vira contorno. Parques, verde urbano e prédios dele confundiam, porque apareciam pela transparência com cores fora da legenda. Desligado o MapBiomas no menu, o mapa comum volta inteiro.
 - **Andando** (acima de 1 m/s), a seta e o mapa seguem o rumo do GPS, inclinados como num navegador de trânsito. **Parado** por 2 s, seguem a bússola, com um leque azul na direção em que o celular aponta. É a regra do Organic Maps.
   - O leque fica mais largo quando a bússola oscila, e aí aparece o aviso "Bússola instável: afaste-se de metal". A medida é a diferença entre a bússola e o giroscópio nos últimos 3 s (`docs/bussola.js`).
   - O aviso pega a oscilação, mas não um erro constante, como o de dentro do carro. Por isso, depois de andar a mais de 4 m/s, a seta fica com o último rumo do GPS até a pessoa caminhar uns 8 s (num semáforo ou porteira, ela não gira para a direção errada).
