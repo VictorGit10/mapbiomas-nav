@@ -2,7 +2,7 @@
 // O giroscópio (orientação relativa) dá o movimento suave; a bússola (orientação absoluta) só
 // acerta o norte devagar. A diferença entre os dois mede a confiança: com campo magnético limpo
 // ela fica parada; perto de metal ela anda (no carro, andou 105° em 2 s).
-import { rad, grau, difAng, limita } from './fisica.js?v=7';
+import { rad, grau, difAng, limita } from './fisica.js?v=8';
 
 // Matriz do aparelho para o mundo (x leste, y norte, z para cima), convenção da W3C.
 export function matriz(alpha, beta, gamma) {
